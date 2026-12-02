@@ -1,5 +1,7 @@
 # Turbo Poyga
 
+> Для продолжения работы (в том числе новой сессии Claude) читайте [CLAUDE.md](CLAUDE.md), [docs/STATUS.md](docs/STATUS.md) и [docs/ROADMAP.md](docs/ROADMAP.md).
+
 Онлайн-гонки в браузере: до 8 игроков, комнаты для друзей и быстрая игра. Репозиторий называется `arcade-hub`: позже сюда могут добавиться другие игры.
 
 ## Стек
@@ -89,7 +91,7 @@ npm run build
 ## Игры
 
 - **Гонки (car)** — Turbo Poyga: серверная физика, комнаты по коду и быстрая игра
-- **Hole.io** — отложен (папка `games/hole`)
+- **Hole.io** — отложен, кода пока нет
 
 Новая игра = новая папка в `server/src/games/` + `client/src/games/` + при необходимости `shared/src/games/`.
 

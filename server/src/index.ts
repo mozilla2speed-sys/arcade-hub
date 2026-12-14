@@ -7,17 +7,21 @@ import { RoomManager, safeSend } from './rooms/RoomManager.js';
 import { MAX_MESSAGE_BYTES } from './rooms/protocol.js';
 import { RateLimiter } from './rooms/RateLimiter.js';
 import { ConnectionLimit, clientKey, maxPerIp } from './rooms/ConnectionLimit.js';
+import { lanUrls, terminalQr } from './lan.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
-const isProd = process.env.NODE_ENV === 'production';
+// `npm run lan`: a computer at home serves the game to phones on its Wi-Fi
+const lanMode = process.argv.includes('--lan');
+const isProd = process.env.NODE_ENV === 'production' || lanMode;
 const HEARTBEAT_MS = 30_000;
 // Render sets this variable on every service
 const onRender = process.env.RENDER === 'true';
 const connections = new ConnectionLimit(maxPerIp(process.env.MAX_CONNECTIONS_PER_IP));
 let warnedUnknownClient = false;
 
-const app = Fastify({ logger: true });
+// in LAN mode the console is for people: keep it quiet apart from problems
+const app = Fastify({ logger: lanMode ? { level: 'warn' } : true });
 const rooms = new RoomManager();
 
 await app.register(websocket, { options: { maxPayload: MAX_MESSAGE_BYTES } });
@@ -43,6 +47,10 @@ app.get('/health', async () => {
 });
 
 app.get('/api/stats', async () => rooms.getStats());
+
+// Addresses of this computer in its local network, so the menu can show friends
+// where to connect. A hosted server has nothing useful to show.
+app.get('/api/lan', async () => ({ urls: onRender ? [] : lanUrls(PORT) }));
 
 // WebSocket endpoint
 app.register(async function (fastify) {
@@ -120,7 +128,26 @@ if (isProd) {
 try {
   await app.listen({ port: PORT, host: '0.0.0.0' });
   console.log(`Turbo Poyga listening on :${PORT}`);
+  if (lanMode) printLanHelp();
 } catch (err) {
   app.log.error(err);
   process.exit(1);
+}
+
+function printLanHelp() {
+  const urls = lanUrls(PORT);
+  console.log('');
+  console.log('  TURBO POYGA: игра в локальной сети');
+  console.log(`  На этом компьютере: http://localhost:${PORT}`);
+  if (urls.length === 0) {
+    console.log('  Сеть не найдена: подключите компьютер к Wi-Fi или кабелю и перезапустите.');
+    return;
+  }
+  console.log('  Друзьям в той же Wi-Fi сети открыть в браузере:');
+  for (const url of urls) console.log(`    ${url}`);
+  console.log('');
+  console.log(terminalQr(urls[0]));
+  console.log('');
+  console.log('  Если не открывается: разрешите Node.js доступ к сети в брандмауэре.');
+  console.log('  Остановить сервер: Ctrl+C');
 }

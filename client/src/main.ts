@@ -23,6 +23,7 @@ import {
   isTrackId,
 } from '../../shared/src/games/car/tracks.js';
 import type { ServerMessage } from '../../shared/src/messages.js';
+import { drawQr, loadLanUrls, shareOrigin } from './lan.js';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -194,7 +195,8 @@ function render() {
 
   const track = getTrack(choice.map);
   check(byId('mapList'), TRACKS.findIndex((t) => t.id === track.id));
-  byId('mapAbout').textContent = `${track.about} · ${lapsText(track.laps)}`;
+  byId('mapAbout').textContent =
+    `${track.about} · ${lapsText(track.laps)} по ${(Math.round(track.length / 10) * 10).toLocaleString('ru-RU')} м`;
 
   preview?.set({ ...choice });
 }
@@ -250,8 +252,12 @@ function disconnect() {
   net = null;
 }
 
-function roomUrl(code: string, map: string) {
-  const u = new URL(location.pathname, location.origin);
+/** Addresses of this game in the local network (see lan.ts), empty online. */
+let lanUrls: string[] = [];
+
+/** `origin`: the page's own by default; links for friends use shareOrigin(). */
+function roomUrl(code: string, map: string, origin = location.origin) {
+  const u = new URL(location.pathname, origin);
   u.searchParams.set('code', code);
   // whoever opens the link first creates the room, so the map travels with it
   u.searchParams.set('map', map);
@@ -271,7 +277,7 @@ async function copyRoomLink(link: string) {
 const typedCode = () => codeInput.value.trim().toLowerCase() || 'garage';
 
 byId('shareMenu').addEventListener('click', async () => {
-  if (await copyRoomLink(roomUrl(typedCode(), choice.map))) {
+  if (await copyRoomLink(roomUrl(typedCode(), choice.map, shareOrigin(lanUrls)))) {
     setStatus('Ссылка скопирована');
     setTimeout(() => setStatus(''), 2000);
   }
@@ -280,7 +286,7 @@ byId('shareMenu').addEventListener('click', async () => {
 copyLinkBtn.addEventListener('click', async () => {
   copyLinkBtn.blur();
   if (!currentRoom.code) return;
-  if (await copyRoomLink(roomUrl(currentRoom.code, currentRoom.map))) {
+  if (await copyRoomLink(roomUrl(currentRoom.code, currentRoom.map, shareOrigin(lanUrls)))) {
     copyLinkBtn.textContent = 'Скопировано';
     setTimeout(() => {
       copyLinkBtn.textContent = 'Ссылка';
@@ -407,6 +413,41 @@ nickInput.addEventListener('keydown', (e) => {
 });
 codeInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') start(false);
+});
+
+// ---- local network: show friends where to connect ----
+const qrDialog = byId('qrDialog');
+
+async function showQr() {
+  // with the friends panel open the code travels too; otherwise everybody meets in quick play
+  const link = friends.hidden
+    ? `${shareOrigin(lanUrls)}/`
+    : roomUrl(typedCode(), choice.map, shareOrigin(lanUrls));
+  byId('qrText').textContent = link;
+  qrDialog.hidden = false;
+  byId('qrClose').focus();
+  try {
+    await drawQr(byId<HTMLCanvasElement>('qrCanvas'), link);
+  } catch {
+    byId('qrText').textContent = `Не удалось нарисовать QR-код. Адрес: ${link}`;
+  }
+}
+byId('lanQrBtn').addEventListener('click', showQr);
+byId('qrClose').addEventListener('click', () => {
+  qrDialog.hidden = true;
+});
+qrDialog.addEventListener('click', (e) => {
+  if (e.target === qrDialog) qrDialog.hidden = true;
+});
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') qrDialog.hidden = true;
+});
+
+loadLanUrls().then((urls) => {
+  lanUrls = urls;
+  if (urls.length === 0) return;
+  byId('lanUrl').textContent = shareOrigin(urls).replace(/^https?:\/\//, '');
+  byId('lanBox').hidden = false;
 });
 
 // ---- PWA: service worker + install prompt ----

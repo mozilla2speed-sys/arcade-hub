@@ -27,6 +27,14 @@
 
     <main id="panel" class="box">
       <div id="panelScroll">
+        <div id="lanBox" hidden>
+          <div>
+            <b>Локальная сеть</b>
+            <span id="lanUrl"></span>
+            <small>Друзья в этой Wi-Fi открывают адрес и жмут «Играть»</small>
+          </div>
+          <button id="lanQrBtn" class="btn" type="button">QR-код</button>
+        </div>
         <input id="nick" class="field" maxlength="14" placeholder="Ваш ник" aria-label="Ваш ник" autocomplete="off">
 
         <div id="friends" hidden>
@@ -132,6 +140,16 @@
       <div id="resultsList"></div>
       <p id="nextRace"></p>
       <button id="resultsBack" class="btn" type="button">В меню</button>
+    </div>
+  </div>
+
+  <div id="qrDialog" role="dialog" aria-modal="true" aria-labelledby="qrTitle" hidden>
+    <div class="box">
+      <h2 id="qrTitle">Наведите камеру телефона</h2>
+      <canvas id="qrCanvas" role="img" aria-label="QR-код адреса игры"></canvas>
+      <p id="qrText"></p>
+      <p class="hint">Телефон должен быть подключён к той же Wi-Fi сети</p>
+      <button id="qrClose" class="btn primary" type="button">Готово</button>
     </div>
   </div>
 

@@ -5,6 +5,15 @@
 import type { InputState } from '../../messages.js';
 import type { CarSpec } from './cars.js';
 import { pointAt, project, wallOffset, type Track } from './tracks.js';
+import {
+  BOOST_ACCEL,
+  BOOST_SEC,
+  BOOST_VMAX,
+  HIT_KEEP_SPEED,
+  SHIELD_SEC,
+  STUN_SEC,
+  type ItemId,
+} from './items.js';
 
 export const R = 0.38; // wheel radius
 export const WB = 2.8; // wheelbase
@@ -26,6 +35,16 @@ export interface CarBody {
   finished: boolean;
   finishPlace: number;
   totalTime: number;
+  /** power-up waiting to be used */
+  item: ItemId | null;
+  /** seconds of nitro left */
+  boost: number;
+  /** seconds of shield left */
+  shield: number;
+  /** seconds out of control after a hit */
+  stun: number;
+  /** item fired on the last step that the server has to launch (rocket, mine) */
+  used: ItemId | null;
 }
 
 export function createCar(): CarBody {
@@ -45,6 +64,11 @@ export function createCar(): CarBody {
     finished: false,
     finishPlace: 0,
     totalTime: 0,
+    item: null,
+    boost: 0,
+    shield: 0,
+    stun: 0,
+    used: null,
   };
 }
 
@@ -74,7 +98,9 @@ export function stepCar(
   spec: CarSpec,
   now = Date.now(),
 ): boolean {
+  car.used = null;
   if (car.finished) {
+    car.boost = car.stun = 0;
     car.v *= 0.96;
     if (Math.abs(car.v) < 0.3) car.v = 0;
     move(car, dt);
@@ -82,12 +108,30 @@ export function stepCar(
     return false;
   }
 
+  const stunned = car.stun > 0;
+  if (input.fire && car.item && !stunned) {
+    const item = car.item;
+    car.item = null;
+    if (item === 'nitro') car.boost = BOOST_SEC;
+    else if (item === 'shield') car.shield = SHIELD_SEC;
+    else car.used = item;
+  }
+  // a hit car spins out: the keys do nothing until it recovers
+  if (stunned) input = { up: false, down: false, left: false, right: false, brake: false };
+  const boosting = car.boost > 0;
+  car.boost = Math.max(0, car.boost - dt);
+  car.shield = Math.max(0, car.shield - dt);
+  car.stun = Math.max(0, car.stun - dt);
+
   const v0 = car.v;
   let a = 0;
+  const vmax = boosting ? spec.vmax * BOOST_VMAX : spec.vmax;
 
-  if (input.up) a = car.v < -0.5 ? 18 : spec.accel * (1 - Math.max(car.v, 0) / spec.vmax);
+  if (input.up) a = car.v < -0.5 ? 18 : spec.accel * (1 - Math.max(car.v, 0) / vmax);
   if (input.down) a = car.v > 0.5 ? -spec.brake : -6 * (1 - Math.max(-car.v, 0) / 14);
   if (input.brake) a -= Math.sign(car.v || 1) * 22;
+  if (boosting) a += BOOST_ACCEL * Math.max(0, 1 - car.v / vmax);
+  if (stunned) a -= Math.sign(car.v) * 12;
 
   const off = project(track, car.x, car.z, car.progress).dist > track.halfWidth;
   const drag = 0.8 + 0.0016 * car.v * car.v;
@@ -95,7 +139,7 @@ export function stepCar(
   a -= Math.sign(car.v || 1) * (drag + grass);
 
   car.v += a * dt;
-  if (!input.up && !input.down && (v0 * car.v < 0 || Math.abs(car.v) < 0.2)) car.v = 0;
+  if (!input.up && !input.down && !boosting && (v0 * car.v < 0 || Math.abs(car.v) < 0.2)) car.v = 0;
 
   const aLong = (car.v - v0) / (dt || 1e-6);
 
@@ -168,6 +212,22 @@ const mod = (v: number, m: number) => ((v % m) + m) % m;
 
 function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));
+}
+
+/**
+ * A rocket or a mine got this car. A shield takes the hit instead.
+ * Returns true if the car was hurt.
+ */
+export function hitCar(car: CarBody): boolean {
+  if (car.finished) return false;
+  if (car.shield > 0) {
+    car.shield = 0;
+    return false;
+  }
+  car.stun = STUN_SEC;
+  car.boost = 0;
+  car.v *= HIT_KEEP_SPEED;
+  return true;
 }
 
 /** Simple circle collision between two cars */

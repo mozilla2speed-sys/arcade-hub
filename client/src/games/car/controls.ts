@@ -12,14 +12,23 @@ const KEYS: Record<string, keyof InputState> = {
   Space: 'brake',
 };
 
+const FIRE_KEYS = new Set(['KeyE', 'ShiftLeft', 'ShiftRight']);
+
 /** Keyboard plus on-screen buttons. */
 export function bindControls() {
   const keyboard = new Set<string>();
+  /** fire was pressed since the last read: one press is one shot */
+  let firePressed = false;
   const touch = { left: false, right: false, up: false, brake: false };
   const abort = new AbortController();
   const { signal } = abort;
 
   addEventListener('keydown', (e) => {
+    if (FIRE_KEYS.has(e.code)) {
+      e.preventDefault();
+      if (!e.repeat) firePressed = true;
+      return;
+    }
     if (!KEYS[e.code]) return;
     e.preventDefault();
     keyboard.add(e.code);
@@ -84,6 +93,12 @@ export function bindControls() {
   pedal(gas, 'up');
   pedal(brake, 'brake');
 
+  const fireBtn = document.getElementById('itemBtn')!;
+  fireBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    firePressed = true;
+  }, { signal });
+
   // long press must not open the browser's context menu
   document.getElementById('mobile')!.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
 
@@ -105,7 +120,9 @@ export function bindControls() {
         right: touch.right,
         brake: touch.brake,
       };
-      for (const code of keyboard) keys[KEYS[code]] = true;
+      for (const code of keyboard) (keys[KEYS[code]] as boolean) = true;
+      if (firePressed) keys.fire = true;
+      firePressed = false;
       return keys;
     },
     destroy() {

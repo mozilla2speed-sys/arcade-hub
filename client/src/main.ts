@@ -42,6 +42,7 @@ const soundBtn = byId('soundBtn');
 const copyLinkBtn = byId('copyLink');
 const installBtn = byId<HTMLButtonElement>('installBtn');
 const botsToggle = byId<HTMLInputElement>('botsToggle');
+const weaponsToggle = byId<HTMLInputElement>('weaponsToggle');
 
 function load(key: string): string | null {
   try {
@@ -67,6 +68,8 @@ const urlMap = params.get('map');
 nickInput.value = load('arcade_nick') ?? '';
 botsToggle.checked = load('turbo_bots') !== 'off';
 botsToggle.addEventListener('change', () => save('turbo_bots', botsToggle.checked ? 'on' : 'off'));
+weaponsToggle.checked = load('turbo_weapons') !== 'off';
+weaponsToggle.addEventListener('change', () => save('turbo_weapons', weaponsToggle.checked ? 'on' : 'off'));
 codeInput.value = urlCode || load('arcade_code') || 'garage';
 
 const savedTheme = load('turbo_theme');
@@ -348,6 +351,7 @@ async function start(quick: boolean) {
     game: 'car',
     map: choice.map,
     bots: quick ? undefined : botsToggle.checked,
+    weapons: quick ? undefined : weaponsToggle.checked,
     car: choice.car,
     color: choice.color,
   });
@@ -368,6 +372,8 @@ function handleMessage(msg: ServerMessage) {
       net!, msg.playerId, msg.roomCode, msg.map, msg.players, choice.theme, params.get('debug') === '1',
     );
     game.start();
+    // ?debug=1: browser tests drive the car through this
+    if (params.get('debug') === '1') (window as unknown as { turboGame?: CarGame }).turboGame = game;
   } else if (msg.type === 'error' || msg.type === 'room_full') {
     setStatus(msg.type === 'error' ? msg.message : 'Комната заполнена');
     // Join was refused: return to a usable menu

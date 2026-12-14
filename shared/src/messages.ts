@@ -1,6 +1,7 @@
 /** Common protocol between client and server */
 import type { CarId } from './games/car/cars.js';
 import type { TrackId } from './games/car/tracks.js';
+import type { ItemId } from './games/car/items.js';
 
 export type GameId = 'car' | 'hole'; // hole later
 
@@ -26,6 +27,8 @@ export type ClientMessage =
       map?: TrackId;
       /** used when this join creates a room by code: fill it with bots (default true) */
       bots?: boolean;
+      /** used when this join creates a room by code: power-ups on the road (default true) */
+      weapons?: boolean;
       car?: CarId;
       color?: number;
     }
@@ -40,6 +43,8 @@ export interface InputState {
   left: boolean;
   right: boolean;
   brake: boolean;
+  /** use the power-up: true on one input per press */
+  fire?: boolean;
 }
 
 // ---- Server → Client ----
@@ -67,12 +72,30 @@ export type ServerMessage =
       cars: CarState[];
       /** seq of the receiver's last input applied by the server (-1: none yet) */
       ack: number;
+      /** power-ups are on in this room */
+      weapons?: boolean;
+      /** indices of pickupSpots() whose box is taken right now */
+      boxesOff?: number[];
+      /** rockets and mines on the track */
+      shots?: ShotState[];
     }
   | { type: 'pong'; t: number }
   | { type: 'error'; message: string }
   | { type: 'room_full' }
   | { type: 'countdown'; seconds: number }
-  | { type: 'race_result'; results: RaceResultRow[] };
+  | { type: 'race_result'; results: RaceResultRow[] }
+  /** something to show or hear once: an explosion, a saved hit */
+  | { type: 'fx'; kind: 'boom' | 'shield'; x: number; z: number; target?: string };
+
+export interface ShotState {
+  id: number;
+  kind: 'rocket' | 'mine';
+  x: number;
+  z: number;
+  heading: number;
+  /** m/s, for drawing between states */
+  v: number;
+}
 
 export interface CarState {
   id: string;
@@ -95,6 +118,12 @@ export interface CarState {
   waiting: boolean;
   /** driven by the server */
   bot?: boolean;
+  /** power-up held (only in the owner's own state) */
+  item?: ItemId;
+  /** seconds left, present when above zero */
+  boost?: number;
+  shield?: number;
+  stun?: number;
 }
 
 export interface RaceResultRow {

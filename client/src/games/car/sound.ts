@@ -138,7 +138,34 @@ function tone(freq: number, seconds: number, delay = 0, volume = 0.16, type: Osc
   osc.stop(t + seconds);
 }
 
+/** A tone that slides from one pitch to another. */
+function sweep(from: number, to: number, seconds: number, volume = 0.14, type: OscillatorType = 'sawtooth') {
+  if (!ctx || !master || ctx.state !== 'running') return;
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(from, t);
+  osc.frequency.exponentialRampToValueAtTime(to, t + seconds);
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + seconds);
+  osc.connect(gain).connect(master);
+  osc.start(t);
+  osc.stop(t + seconds);
+}
+
 export const sfx = {
+  pickup: () => {
+    tone(880, 0.08, 0, 0.12, 'triangle');
+    tone(1320, 0.14, 0.07, 0.12, 'triangle');
+  },
+  fire: () => sweep(900, 180, 0.35, 0.12),
+  nitro: () => sweep(120, 520, 0.6, 0.12, 'square'),
+  shield: () => sweep(300, 1200, 0.35, 0.1, 'sine'),
+  boom: (near = 1) => {
+    sweep(140, 40, 0.5, 0.25 * near);
+    tone(60, 0.4, 0, 0.18 * near, 'square');
+  },
   countdown: () => tone(440, 0.22),
   go: () => tone(880, 0.55),
   lap: () => {

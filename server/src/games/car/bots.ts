@@ -55,10 +55,15 @@ export class BotDriver {
   private moodTimer = 0;
   private stuckFor = 0;
   private reverseFor = 0;
+  /** seconds the current power-up has been held */
+  private holding = 0;
+  /** how long this bot thinks before using a power-up */
+  private readonly patience: number;
 
   constructor(private readonly rand: Random, skill = rand()) {
     this.skill = skill;
     this.lane = this.laneTarget = (rand() - 0.5) * 4;
+    this.patience = 0.4 + rand() * 1.2;
   }
 
   /**
@@ -87,7 +92,41 @@ export class BotDriver {
     this.avoid(car, track, others);
     this.lane += (this.laneTarget - this.lane) * Math.min(1, 2.5 * TICK_SEC);
 
-    return autopilot(car, track, spec, { lane: this.lane, pace: this.pace(gap) });
+    const keys = autopilot(car, track, spec, { lane: this.lane, pace: this.pace(gap) });
+    keys.fire = this.wantsToFire(car, track, others);
+    return keys;
+  }
+
+  /** Use the power-up when it is likely to help: true for a single tick. */
+  private wantsToFire(car: CarBody, track: Track, others: CarBody[]): boolean {
+    if (!car.item) {
+      this.holding = 0;
+      return false;
+    }
+    this.holding += TICK_SEC;
+    if (this.holding < this.patience) return false;
+    const gaps = others.filter((o) => !o.finished).map((o) => o.progress - car.progress);
+    let use = false;
+    switch (car.item) {
+      case 'nitro': {
+        // on a straight, where the extra speed is not wasted on braking
+        const a = pointAt(track, car.progress + 10);
+        const b = pointAt(track, car.progress + 70);
+        use = a.tx * b.tx + a.tz * b.tz > 0.93 && car.v > 12;
+        break;
+      }
+      case 'rocket':
+        use = gaps.some((g) => g > 6 && g < 90);
+        break;
+      case 'mine':
+        use = gaps.some((g) => g < -4 && g > -45) || this.holding > 8;
+        break;
+      case 'shield':
+        use = true;
+        break;
+    }
+    // hold off a little longer now and then, so bots are not perfectly predictable
+    return use && this.rand() < 0.5;
   }
 
   /** Share of full speed: weaker bots are slower, and bots wait for or chase people. */

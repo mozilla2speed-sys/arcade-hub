@@ -260,6 +260,18 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--primary); o
 #speedBox span { font-size: 12px; font-weight: 600; }
 #speedBox b { font: 400 50px / 1.1 'Russo One', Impact, sans-serif; font-variant-numeric: tabular-nums; }
 
+#itemBtn {
+  position: absolute; left: 20px; bottom: 124px; min-width: 168px; height: 64px; padding: 4px 14px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  touch-action: none;
+}
+#itemBtn b { font: 400 22px / 1.1 'Russo One', Impact, sans-serif; text-transform: uppercase; }
+#itemBtn small { font-size: 11px; opacity: 0.75; }
+#itemBtn.empty { opacity: 0.55; }
+#itemBtn:not(.empty) { background: var(--primary); color: var(--primary-text); animation: ready 0.9s ease-in-out infinite alternate; }
+@keyframes ready { to { transform: scale(1.05); } }
+body.compact #itemBtn small { display: none; }
+
 #keys {
   position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
   padding: 8px 14px; font-size: 13px; white-space: nowrap;
@@ -343,7 +355,19 @@ body.compact #btnBrake { height: 72px; }
   }
   body.compact #speedBox b { font-size: 32px; }
 }
+/* phone: the power-up button sits above the pedals */
+body.compact #itemBtn {
+  left: auto; min-width: 0; width: clamp(84px, 24vw, 104px); height: 60px; padding: 0 4px;
+  right: calc(10px + env(safe-area-inset-right)); bottom: calc(212px + env(safe-area-inset-bottom));
+  border-radius: 30px;
+}
+body.compact #itemBtn b { font-size: 15px; }
 @media (max-height: 479px) {
+  /* lying phone: no room above the pedals, the button goes beside them */
+  body.compact #itemBtn {
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    right: calc(20px + clamp(84px, 24vw, 104px) + env(safe-area-inset-right));
+  }
   body.compact #steer button { height: 82px; }
   body.compact #btnGas { height: 82px; }
   body.compact #btnBrake { height: 58px; }

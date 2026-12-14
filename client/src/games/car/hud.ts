@@ -119,4 +119,5 @@ export function resetHud() {
   boardShown = '';
   setText('nextRace', '');
   byId('actions').classList.remove('open');
+  byId('itemBtn').hidden = true;
 }

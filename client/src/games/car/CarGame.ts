@@ -33,6 +33,8 @@ import { createMinimap, type MapDot } from './minimap.js';
 import { RemoteMotion, ServerClock } from './remoteMotion.js';
 import { createDebugPanel } from './debugPanel.js';
 import { sfx, startEngine, stopEngine, updateEngine } from './sound.js';
+import { attachEffects, createWeaponsView, type Effects } from './weaponsView.js';
+import { itemName } from '../../../../shared/src/games/car/items.js';
 import {
   formatTime,
   graceText,
@@ -61,6 +63,9 @@ interface RemoteCar {
   spin: number;
   /** already placed on screen, so later positions are blended in */
   shown: boolean;
+  effects: ReturnType<typeof attachEffects>;
+  /** nitro, shield and spin from the last state, run down between states */
+  fx: Effects;
 }
 
 export class CarGame {
@@ -73,6 +78,11 @@ export class CarGame {
   private spec: CarSpec;
   private myColor: number;
   private remotes = new Map<string, RemoteCar>();
+  private weapons: ReturnType<typeof createWeaponsView>;
+  private myEffects: ReturnType<typeof attachEffects>;
+  private weaponsOn = false;
+  /** camera shake after being hit, seconds */
+  private shake = 0;
 
   private controls = bindControls();
   private keys: InputState = { up: false, down: false, left: false, right: false, brake: false };
@@ -140,6 +150,8 @@ export class CarGame {
     this.myCar = buildCar(carId, paintOf(this.myColor));
     this.myCar.car.visible = false;
     this.scene.add(this.myCar.car);
+    this.myEffects = attachEffects(this.myCar);
+    this.weapons = createWeaponsView(this.scene, this.track, theme);
 
     for (const p of players) {
       if (p.id !== myId) this.spawnRemote(p.id, p.nick, p.car, p.color);
@@ -176,8 +188,20 @@ export class CarGame {
       this.removeRemote(msg.playerId);
     } else if (msg.type === 'pong') {
       this.debug?.pong(msg.t);
+    } else if (msg.type === 'fx') {
+      this.weapons.boom(msg.kind, msg.x, msg.z);
+      if (msg.target === this.myId) {
+        if (msg.kind === 'boom') this.shake = 0.5;
+        if (msg.kind === 'boom') sfx.boom(1);
+        else sfx.shield();
+      } else {
+        const far = Math.hypot(msg.x - this.view.x, msg.z - this.view.z);
+        if (far < 120) sfx.boom(Math.max(0.15, 1 - far / 120));
+      }
     } else if (msg.type === 'state') {
       const me = msg.cars.find((c) => c.id === this.myId);
+      this.weaponsOn = msg.weapons === true;
+      this.weapons.state(msg.boxesOff ?? [], msg.shots ?? []);
       this.updatePhase(msg.phase, msg.countdown);
       this.totalLaps = msg.totalLaps;
       this.graceLeft = msg.graceLeft;
@@ -233,8 +257,10 @@ export class CarGame {
 
   private applyOwn(c: CarState, ack: number) {
     const before = { x: this.pred.x, z: this.pred.z, heading: this.pred.heading };
+    const hadItem = this.pred.item;
     this.pending = reconcile(this.pred, c, this.track, this.spec, this.phase, ack, this.pending);
     this.lapTime = c.lapTime;
+    if (c.item && !hadItem && this.phase === 'racing') sfx.pickup();
 
     if (c.finished && !this.wasFinished && this.phase !== 'lobby') sfx.finish();
     else if (c.laps > this.lapsSeen && !c.finished) sfx.lap();
@@ -279,7 +305,11 @@ export class CarGame {
     this.prev = { x: this.pred.x, z: this.pred.z, heading: this.pred.heading };
     if (this.placed && canDrive(this.phase, this.waiting)) {
       const speed = Math.abs(this.pred.v);
+      const { boost, shield } = this.pred;
       predictStep(this.pred, input.keys, this.track, this.spec);
+      if (this.pred.used) sfx.fire();
+      if (this.pred.boost > boost) sfx.nitro();
+      if (this.pred.shield > shield) sfx.shield();
       // a sudden loss of speed that the brakes cannot explain is a hit
       if (speed - Math.abs(this.pred.v) > this.spec.brake * TICK_SEC * 2) sfx.bump();
     }
@@ -289,6 +319,7 @@ export class CarGame {
     const r = this.remotes.get(c.id) ?? this.spawnRemote(c.id, c.nick, c.car, c.color);
     r.motion.push(tick, c);
     r.waiting = c.waiting;
+    r.fx = { boost: c.boost ?? 0, shield: c.shield ?? 0, stun: c.stun ?? 0 };
   }
 
   private spawnRemote(id: string, nick: string, carId: CarId, color: number): RemoteCar {
@@ -301,6 +332,7 @@ export class CarGame {
     this.scene.add(model.car);
     const remote: RemoteCar = {
       model, tag, color, motion: new RemoteMotion(), waiting: false, spin: 0, shown: false,
+      effects: attachEffects(model), fx: { boost: 0, shield: 0, stun: 0 },
     };
     this.remotes.set(id, remote);
     return remote;
@@ -351,6 +383,7 @@ export class CarGame {
       w.pivot.rotation.y = w.front ? this.pred.steer : 0;
       w.spin.rotation.x += spin;
     }
+    this.myEffects.update(this.pred, dt);
     const braking = (this.keys.down && this.pred.v > 0.5) || this.keys.brake;
     mine.tailMat.emissiveIntensity = braking ? 3.5 : 0.6;
 
@@ -374,13 +407,23 @@ export class CarGame {
         w.spin.rotation.x = r.spin;
         w.pivot.rotation.y = w.front ? t.steer : 0;
       }
+      r.fx.boost = Math.max(0, r.fx.boost - dt);
+      r.fx.shield = Math.max(0, r.fx.shield - dt);
+      r.fx.stun = Math.max(0, r.fx.stun - dt);
+      r.effects.update(r.fx, dt);
       // a name right next to the camera would cover the whole screen
       r.tag.visible = this.camera.position.distanceTo(c.position) > 9;
       if (c.visible) dots.push({ x: c.position.x, z: c.position.z, color: paintOf(r.color), me: false });
     }
     dots.push({ x: this.view.x, z: this.view.z, color: paintOf(this.myColor), me: true });
 
+    this.weapons.frame(dt);
     this.followCamera(dt);
+    if (this.shake > 0) {
+      this.shake = Math.max(0, this.shake - dt);
+      this.camera.position.x += (Math.random() - 0.5) * this.shake * 1.2;
+      this.camera.position.y += (Math.random() - 0.5) * this.shake * 1.2;
+    }
     this.world.follow(this.view.x, this.view.z);
     this.renderer.render(this.scene, this.camera);
     // the small map does not need every frame
@@ -403,6 +446,7 @@ export class CarGame {
     const racing = this.phase === 'racing' && !this.waiting && !this.pred.finished;
     setText('hudTime', formatTime(racing ? this.lapTime : 0));
     setText('hudBest', this.pred.best ? `лучший ${formatTime(this.pred.best)}` : '');
+    this.updateItem();
 
     if (this.phase === 'racing' && performance.now() > this.goUntil) showOverlay('');
 
@@ -416,6 +460,19 @@ export class CarGame {
     else if (this.pred.finished) showBanner('Финиш! Ждём остальных');
     else if (this.wrongWayFor > 0.8) showBanner('Не туда! Развернитесь');
     else showBanner(graceText(this.graceLeft));
+  }
+
+  private itemShown = '';
+
+  /** The power-up button: what is in the slot, or nothing. */
+  private updateItem() {
+    const button = document.getElementById('itemBtn')!;
+    const shown = this.weaponsOn && !this.waiting ? (this.pred.item ?? '') : 'off';
+    if (shown === this.itemShown) return;
+    this.itemShown = shown;
+    button.hidden = shown === 'off';
+    button.classList.toggle('empty', shown === '');
+    setText('itemName', shown && shown !== 'off' ? itemName(this.pred.item!) : '—');
   }
 
   private updateSound(braking: boolean, fromCentre: number) {
@@ -459,7 +516,7 @@ export class CarGame {
     );
     // a tall phone screen needs a wider vertical angle to see the turns
     const base = this.camera.aspect < 1 ? 70 : 60;
-    const fov = base + Math.min(speed / 55, 1) * 12;
+    const fov = base + Math.min(speed / 55, 1) * 12 + (this.pred.boost > 0 ? 8 : 0);
     this.camera.fov += (fov - this.camera.fov) * Math.min(1, 3 * dt);
     this.camera.updateProjectionMatrix();
   }

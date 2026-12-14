@@ -79,7 +79,7 @@ export class RoomManager {
         let code = generateCode();
         while (this.rooms.has(code)) code = generateCode();
         // strangers come and go: bots make sure there is always a race
-        room = this.createRoom(code, game, map, true);
+        room = this.createRoom(code, game, map, true, true);
         room.isPublic = true;
       }
     } else {
@@ -88,7 +88,7 @@ export class RoomManager {
         'garage';
       room = this.rooms.get(code);
       if (!room) {
-        room = this.createRoom(code, game, map, msg.bots ?? true);
+        room = this.createRoom(code, game, map, msg.bots ?? true, msg.weapons ?? true);
       } else if (room.game !== game) {
         safeSend(p.ws, { type: 'error', message: 'В этой комнате другая игра' });
         return;
@@ -138,9 +138,9 @@ export class RoomManager {
     return best;
   }
 
-  private createRoom(code: string, game: GameId, map: TrackId, bots: boolean): BaseRoom {
+  private createRoom(code: string, game: GameId, map: TrackId, bots: boolean, weapons: boolean): BaseRoom {
     // only the racing game exists so far
-    const room: BaseRoom = new CarRoom(code, map, { bots });
+    const room: BaseRoom = new CarRoom(code, map, { bots, weapons });
     this.rooms.set(code, room);
     return room;
   }

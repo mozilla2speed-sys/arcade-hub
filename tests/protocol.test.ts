@@ -27,7 +27,7 @@ test('accepts valid messages and keeps only boolean keys', () => {
   assert.deepEqual(parseClientMessage('{"type":"input","seq":3,"keys":{"up":true,"left":"yes"}}'), {
     type: 'input',
     seq: 3,
-    keys: { up: true, down: false, left: false, right: false, brake: false },
+    keys: { up: true, down: false, left: false, right: false, brake: false, fire: false },
   });
 });
 

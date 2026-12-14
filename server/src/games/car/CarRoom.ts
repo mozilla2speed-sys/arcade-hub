@@ -23,6 +23,7 @@ import {
 import { TICK_SEC, canDrive } from '../../../../shared/src/games/car/prediction.js';
 import { BaseRoom, type PlayerSocket } from '../../rooms/BaseRoom.js';
 import { BOT_FILL, BotDriver, pickBots, type Random } from './bots.js';
+import { Arsenal } from './weapons.js';
 
 /** A car in the room: a person's, or a bot's (no socket). */
 interface Racer {
@@ -40,7 +41,9 @@ interface Racer {
 export interface CarRoomOptions {
   /** fill the grid with computer drivers up to BOT_FILL cars */
   bots?: boolean;
-  /** random numbers for the bots; tests pass a seeded one */
+  /** boxes with power-ups on the road */
+  weapons?: boolean;
+  /** random numbers for the bots and boxes; tests pass a seeded one */
   random?: Random;
 }
 
@@ -54,6 +57,8 @@ export class CarRoom extends BaseRoom {
   private cars = new Map<string, Racer>();
   readonly bots: boolean;
   private readonly random: Random;
+  /** null: a clean race without power-ups */
+  private readonly arsenal: Arsenal | null;
   private botSerial = 0;
   private phase: RacePhase = 'lobby';
   private countdown = 0;
@@ -74,6 +79,7 @@ export class CarRoom extends BaseRoom {
     this.track = getTrack(map);
     this.bots = options.bots ?? false;
     this.random = options.random ?? Math.random;
+    this.arsenal = options.weapons ? new Arsenal(this.track, this.random) : null;
   }
 
   get startsSoon(): boolean {
@@ -178,13 +184,19 @@ export class CarRoom extends BaseRoom {
         const others = list.filter((o) => o !== cp).map((o) => o.body);
         const gap = Number.isFinite(leader) ? cp.body.progress - leader : 0;
         stepCar(cp.body, cp.bot.drive(cp.body, this.track, spec, others, gap), dt, this.track, spec, now);
+        this.arsenal?.launch(cp, list);
         continue;
       }
       // usually one step; see InputQueue for late inputs
       for (const keys of cp.socket!.inputs.next()) {
         stepCar(cp.body, keys, dt, this.track, spec, now);
+        this.arsenal?.launch(cp, list);
       }
     }
+
+    this.arsenal?.update(dt, list, (kind, x, z, target) => {
+      this.broadcast({ type: 'fx', kind, x: +x.toFixed(1), z: +z.toFixed(1), target });
+    });
 
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
@@ -253,6 +265,7 @@ export class CarRoom extends BaseRoom {
       // a fresh driver each race: new strength, nothing left over from the last one
       if (cp.bot) cp.bot = new BotDriver(this.random);
     }
+    this.arsenal?.reset();
   }
 
   private endRace() {
@@ -275,6 +288,7 @@ export class CarRoom extends BaseRoom {
   }
 
   private resetToLobby() {
+    this.arsenal?.reset();
     this.phase = 'lobby';
     this.phaseTimer = 0;
     this.lobbyStableMs = 0;
@@ -314,6 +328,10 @@ export class CarRoom extends BaseRoom {
         finishPlace: b.finishPlace,
         waiting: cp.waiting,
         ...(cp.bot ? { bot: true } : {}),
+        ...(id === p.id && b.item ? { item: b.item } : {}),
+        ...(b.boost > 0 ? { boost: +b.boost.toFixed(2) } : {}),
+        ...(b.shield > 0 ? { shield: +b.shield.toFixed(2) } : {}),
+        ...(b.stun > 0 ? { stun: +b.stun.toFixed(2) } : {}),
       });
     }
     return {
@@ -332,6 +350,9 @@ export class CarRoom extends BaseRoom {
           : undefined,
       cars,
       ack: p.inputs.ack,
+      ...(this.arsenal
+        ? { weapons: true, boxesOff: this.arsenal.boxesOff(), shots: this.arsenal.shotStates() }
+        : {}),
     };
   }
 }

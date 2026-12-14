@@ -42,6 +42,10 @@ export function reconcile(
   body.best = server.best;
   body.finished = server.finished;
   body.finishPlace = server.finishPlace;
+  body.item = server.item ?? null;
+  body.boost = server.boost ?? 0;
+  body.shield = server.shield ?? 0;
+  body.stun = server.stun ?? 0;
 
   const rest = pending.filter((p) => p.seq > ack);
   if (!canDrive(phase, server.waiting)) return rest;

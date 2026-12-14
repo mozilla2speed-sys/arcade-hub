@@ -41,6 +41,7 @@
           <label for="code">Код комнаты</label>
           <input id="code" class="field" maxlength="20" placeholder="garage" value="garage" autocomplete="off">
           <label class="toggle"><input id="botsToggle" type="checkbox" checked> Добавить ботов, если гонщиков мало</label>
+          <label class="toggle"><input id="weaponsToggle" type="checkbox" checked> Бонусы и оружие на трассе</label>
           <p class="hint">Назовите друзьям этот код. Трассу и ботов выбирает тот, кто создаёт комнату.</p>
         </div>
 
@@ -97,8 +98,12 @@
 
     <div id="speedBox" class="box"><span>КМ/Ч</span><b id="speed">0</b></div>
 
+    <button id="itemBtn" class="box empty" type="button" hidden aria-label="Применить бонус">
+      <b id="itemName">—</b><small>E / Shift</small>
+    </button>
+
     <div id="keys" class="box">
-      <b>W / ↑</b> газ &nbsp; <b>S / ↓</b> тормоз и назад &nbsp; <b>A D / ← →</b> руль &nbsp; <b>Пробел</b> ручник
+      <b>W / ↑</b> газ &nbsp; <b>S / ↓</b> тормоз и назад &nbsp; <b>A D / ← →</b> руль &nbsp; <b>Пробел</b> ручник &nbsp; <b>E / Shift</b> бонус
     </div>
 
     <button id="menuBtn" class="box" type="button" aria-label="Меню" aria-expanded="false" aria-controls="actions">

@@ -24,6 +24,8 @@ export type ClientMessage =
       game: GameId;
       /** used when this join creates the room; otherwise the room's map applies */
       map?: TrackId;
+      /** used when this join creates a room by code: fill it with bots (default true) */
+      bots?: boolean;
       car?: CarId;
       color?: number;
     }
@@ -91,6 +93,8 @@ export interface CarState {
   finishPlace: number; // 0 = still racing
   /** joined mid-race, will drive in the next one */
   waiting: boolean;
+  /** driven by the server */
+  bot?: boolean;
 }
 
 export interface RaceResultRow {
@@ -101,6 +105,7 @@ export interface RaceResultRow {
   totalTime: number;
   /** false: did not cross the line before the race was closed */
   finished: boolean;
+  bot?: boolean;
 }
 
 export const TICK_RATE = 20; // Hz

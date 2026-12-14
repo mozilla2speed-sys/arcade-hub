@@ -100,7 +100,7 @@ export function stepCar(
   const aLong = (car.v - v0) / (dt || 1e-6);
 
   const dir = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-  const maxS = Math.min(0.55, Math.atan((spec.grip * WB) / (car.v * car.v + 1)));
+  const maxS = Math.min(0.55, Math.atan((spec.grip * track.grip * WB) / (car.v * car.v + 1)));
   car.steer += (dir * maxS - car.steer) * Math.min(1, (dir ? 6 : 9) * dt);
   const t = Math.tan(car.steer);
 

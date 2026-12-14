@@ -20,15 +20,16 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 
   switch (data.type) {
     case 'join': {
-      const { nick, code, quick, game, map, car, color } = data;
+      const { nick, code, quick, game, map, bots, car, color } = data;
       if (nick !== undefined && typeof nick !== 'string') return null;
       if (code !== undefined && typeof code !== 'string') return null;
       if (quick !== undefined && typeof quick !== 'boolean') return null;
+      if (bots !== undefined && typeof bots !== 'boolean') return null;
       if (game !== 'car' && game !== 'hole') return null;
       if (map !== undefined && !isTrackId(map)) return null;
       if (car !== undefined && !isCarId(car)) return null;
       if (color !== undefined && !isColorIndex(color)) return null;
-      return { type: 'join', nick: nick ?? '', code, quick, game, map, car, color };
+      return { type: 'join', nick: nick ?? '', code, quick, game, map, bots, car, color };
     }
     case 'input': {
       const { keys, seq } = data;

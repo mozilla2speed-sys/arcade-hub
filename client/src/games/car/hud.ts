@@ -44,7 +44,7 @@ export function updateBoard(order: CarState[], myId: string, roomCode: string, t
   setText('roomName', `Комната: ${roomCode}`);
   // states come 20 times a second; rebuild the list only when it would look different
   const looks = JSON.stringify(
-    order.map((c) => [c.id, c.nick, c.color, c.waiting, c.finished, Math.min(c.laps + 1, totalLaps), totalLaps, myId]),
+    order.map((c) => [c.id, c.nick, c.color, c.bot, c.waiting, c.finished, Math.min(c.laps + 1, totalLaps), totalLaps, myId]),
   );
   if (looks === boardShown) return;
   boardShown = looks;
@@ -60,7 +60,7 @@ export function updateBoard(order: CarState[], myId: string, roomCode: string, t
           : `круг ${Math.min(c.laps + 1, totalLaps)}/${totalLaps}`;
       row.append(
         dot,
-        el('span', 'name', `${i + 1}. ${c.nick}${c.id === myId ? ' (вы)' : ''}`),
+        el('span', 'name', `${i + 1}. ${c.nick}${c.id === myId ? ' (вы)' : c.bot ? ' · бот' : ''}`),
         el('span', 'status', status),
       );
       return row;
@@ -94,7 +94,7 @@ export function showResults(rows: RaceResultRow[], myId: string) {
     ...rows.map((r) => {
       const row = el('div', r.id === myId ? 'result me' : 'result');
       const main = el('div', 'who');
-      main.append(el('b', '', r.nick));
+      main.append(el('b', '', r.bot ? `${r.nick} · бот` : r.nick));
       if (r.best) main.append(el('small', '', `лучший круг ${formatTime(r.best)}`));
       row.append(
         el('span', 'place', String(r.place)),

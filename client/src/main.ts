@@ -40,6 +40,7 @@ const actions = byId('actions');
 const soundBtn = byId('soundBtn');
 const copyLinkBtn = byId('copyLink');
 const installBtn = byId<HTMLButtonElement>('installBtn');
+const botsToggle = byId<HTMLInputElement>('botsToggle');
 
 function load(key: string): string | null {
   try {
@@ -63,6 +64,8 @@ const urlCode = params.get('code')?.trim().toLowerCase().slice(0, 20);
 const urlMap = params.get('map');
 
 nickInput.value = load('arcade_nick') ?? '';
+botsToggle.checked = load('turbo_bots') !== 'off';
+botsToggle.addEventListener('change', () => save('turbo_bots', botsToggle.checked ? 'on' : 'off'));
 codeInput.value = urlCode || load('arcade_code') || 'garage';
 
 const savedTheme = load('turbo_theme');
@@ -338,6 +341,7 @@ async function start(quick: boolean) {
     quick,
     game: 'car',
     map: choice.map,
+    bots: quick ? undefined : botsToggle.checked,
     car: choice.car,
     color: choice.color,
   });

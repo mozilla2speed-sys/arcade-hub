@@ -1,5 +1,5 @@
 import type { TestContext } from 'node:test';
-import { CarRoom } from '../server/src/games/car/CarRoom.js';
+import { CarRoom, type CarRoomOptions } from '../server/src/games/car/CarRoom.js';
 import { InputQueue } from '../server/src/rooms/InputQueue.js';
 import type { PlayerSocket } from '../server/src/rooms/BaseRoom.js';
 import type { ServerMessage } from '../shared/src/messages.js';
@@ -7,10 +7,10 @@ import type { TrackId } from '../shared/src/games/car/tracks.js';
 import { TICK_SEC } from '../shared/src/games/car/prediction.js';
 
 /** A room driven tick by tick with a fake clock instead of timers. */
-export function makeRoom(t: TestContext, map: TrackId = 'ring') {
+export function makeRoom(t: TestContext, map: TrackId = 'ring', options: CarRoomOptions = {}) {
   let now = 1_000_000;
   t.mock.method(Date, 'now', () => now);
-  const room = new CarRoom('test', map);
+  const room = new CarRoom('test', map, options);
   const inbox = new Map<string, ServerMessage[]>();
 
   const join = (id: string) => {

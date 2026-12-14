@@ -13,6 +13,8 @@ interface TrackDef {
   laps: number;
   halfWidth: number;
   runoff: number;
+  /** tyre grip on this surface, 1 = dry asphalt; lower slides wider in turns */
+  grip?: number;
   points: [number, number][];
 }
 
@@ -24,7 +26,8 @@ export interface TrackPoint {
   tz: number;
 }
 
-export interface Track extends Omit<TrackDef, 'points'> {
+export interface Track extends Omit<TrackDef, 'points' | 'grip'> {
+  grip: number;
   /** evenly spaced points along the centre line */
   samples: TrackPoint[];
   /** distance between two samples, m */
@@ -138,8 +141,8 @@ function build(def: TrackDef): Track {
     return { x, z, tx: dx / len, tz: dz / len };
   });
 
-  const { points: _points, ...info } = def;
-  return { ...info, samples, step, length };
+  const { points: _points, grip = 1, ...info } = def;
+  return { ...info, grip, samples, step, length };
 }
 
 export const TRACKS: readonly Track[] = DEFS.map(build);

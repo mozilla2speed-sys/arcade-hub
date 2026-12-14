@@ -187,6 +187,10 @@ export class CarGame {
         if (c.id === this.myId) this.applyOwn(c, msg.ack);
         else this.applyRemote(c, msg.tick);
       }
+      // bots leave without a message: every state lists all the cars there are
+      for (const id of this.remotes.keys()) {
+        if (!msg.cars.some((c) => c.id === id)) this.removeRemote(id);
+      }
       const order = raceOrder(msg.cars);
       this.racers = Math.max(1, order.filter((c) => !c.waiting).length);
       this.place = order.findIndex((c) => c.id === this.myId) + 1;

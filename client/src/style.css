@@ -119,6 +119,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--primary); o
 #colorList { padding: 6px 4px; }
 #friends { display: flex; flex-direction: column; gap: 6px; }
 #friends label { font-weight: 700; font-size: 14px; }
+#friends label.toggle { display: flex; align-items: center; gap: 8px; font-weight: 400; min-height: 32px; }
+#friends label.toggle input { width: 22px; height: 22px; accent-color: var(--primary); }
 .pair { display: flex; gap: 8px; }
 .pair .btn { flex: 1; }
 .btn {

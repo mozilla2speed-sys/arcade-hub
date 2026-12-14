@@ -13,7 +13,7 @@ import {
   resolveCollision,
   placeOnGrid,
 } from '../../../../shared/src/games/car/physics.js';
-import { getCar } from '../../../../shared/src/games/car/cars.js';
+import { getCar, type CarId } from '../../../../shared/src/games/car/cars.js';
 import {
   DEFAULT_TRACK,
   getTrack,
@@ -21,23 +21,40 @@ import {
   type TrackId,
 } from '../../../../shared/src/games/car/tracks.js';
 import { TICK_SEC, canDrive } from '../../../../shared/src/games/car/prediction.js';
-import { BaseRoom, type PlayerSocket, safeSend } from '../../rooms/BaseRoom.js';
+import { BaseRoom, type PlayerSocket } from '../../rooms/BaseRoom.js';
+import { BOT_FILL, BotDriver, pickBots, type Random } from './bots.js';
 
-interface CarPlayer {
-  socket: PlayerSocket;
+/** A car in the room: a person's, or a bot's (no socket). */
+interface Racer {
+  id: string;
+  nick: string;
+  car: CarId;
+  color: number;
   body: CarBody;
   /** joined mid-race: stays parked until the next one */
   waiting: boolean;
+  socket: PlayerSocket | null;
+  bot: BotDriver | null;
 }
 
-const byProgress = (a: CarPlayer, b: CarPlayer) => b.body.progress - a.body.progress;
+export interface CarRoomOptions {
+  /** fill the grid with computer drivers up to BOT_FILL cars */
+  bots?: boolean;
+  /** random numbers for the bots; tests pass a seeded one */
+  random?: Random;
+}
+
+const byProgress = (a: Racer, b: Racer) => b.body.progress - a.body.progress;
 
 const LOBBY_WAIT_MS = 4000;
 const COUNTDOWN_SEC = 3;
 const RESULT_SHOW_MS = 12000;
 
 export class CarRoom extends BaseRoom {
-  private cars = new Map<string, CarPlayer>();
+  private cars = new Map<string, Racer>();
+  readonly bots: boolean;
+  private readonly random: Random;
+  private botSerial = 0;
   private phase: RacePhase = 'lobby';
   private countdown = 0;
   private phaseTimer = 0; // seconds accumulator
@@ -51,10 +68,12 @@ export class CarRoom extends BaseRoom {
   readonly map: TrackId;
   private readonly track: Track;
 
-  constructor(code: string, map: TrackId = DEFAULT_TRACK) {
+  constructor(code: string, map: TrackId = DEFAULT_TRACK, options: CarRoomOptions = {}) {
     super(code, 'car');
     this.map = map;
     this.track = getTrack(map);
+    this.bots = options.bots ?? false;
+    this.random = options.random ?? Math.random;
   }
 
   get startsSoon(): boolean {
@@ -64,10 +83,11 @@ export class CarRoom extends BaseRoom {
 
   onPlayerJoin(p: PlayerSocket): void {
     const body = createCar();
-    const idx = this.cars.size;
-    placeOnGrid(body, this.track, idx);
+    placeOnGrid(body, this.track, this.cars.size);
     const waiting = this.phase === 'racing' || this.phase === 'finished';
-    this.cars.set(p.id, { socket: p, body, waiting });
+    this.cars.set(p.id, {
+      id: p.id, nick: p.nick, car: p.car, color: p.color, body, waiting, socket: p, bot: null,
+    });
 
     if (this.phase === 'lobby') this.lobbyStableMs = 0;
     if (!waiting) this.regrid();
@@ -78,11 +98,32 @@ export class CarRoom extends BaseRoom {
     if (this.phase === 'lobby' || this.phase === 'countdown') this.regrid();
   }
 
+  /** Line everybody up for the start, with as many bots as the race needs. */
   private regrid() {
-    let i = 0;
-    for (const cp of this.cars.values()) {
+    this.fillWithBots();
+    const people = [...this.cars.values()].filter((c) => !c.bot);
+    const bots = [...this.cars.values()].filter((c) => c.bot);
+    // people start behind a couple of bots, so there is somebody to overtake
+    const order = [...bots.slice(0, 2), ...people, ...bots.slice(2)];
+    order.forEach((cp, i) => {
       cp.waiting = false;
-      placeOnGrid(cp.body, this.track, i++);
+      placeOnGrid(cp.body, this.track, i);
+    });
+  }
+
+  private fillWithBots() {
+    const people = [...this.cars.values()].filter((c) => !c.bot);
+    const want = this.bots && people.length > 0 ? Math.max(0, BOT_FILL - people.length) : 0;
+    const bots = [...this.cars.values()].filter((c) => c.bot);
+    for (const extra of bots.slice(want)) this.cars.delete(extra.id);
+    if (bots.length >= want) return;
+
+    const taken = [...this.cars.values()].map((c) => ({ nick: c.nick, color: c.color }));
+    for (const profile of pickBots(want - bots.length, taken, this.random)) {
+      const id = `bot-${++this.botSerial}`;
+      this.cars.set(id, {
+        id, ...profile, body: createCar(), waiting: false, socket: null, bot: new BotDriver(this.random),
+      });
     }
   }
 
@@ -92,7 +133,7 @@ export class CarRoom extends BaseRoom {
 
     // Cars that cannot move accept their inputs at once, so none pile up before the start
     for (const cp of this.cars.values()) {
-      if (!canDrive(this.phase, cp.waiting)) cp.socket.inputs.drain();
+      if (cp.socket && !canDrive(this.phase, cp.waiting)) cp.socket.inputs.drain();
     }
 
     if (this.phase === 'lobby') {
@@ -122,17 +163,25 @@ export class CarRoom extends BaseRoom {
 
     // racing
     const list = [...this.cars.values()].filter((cp) => canDrive(this.phase, cp.waiting));
+    const people = list.filter((cp) => !cp.bot);
     // Everyone who started has left: free the room for those waiting
-    if (list.length === 0) {
+    if (people.length === 0) {
       this.resetToLobby();
       return;
     }
 
+    const leader = Math.max(...people.filter((c) => !c.body.finished).map((c) => c.body.progress));
     for (const cp of list) {
       // stepCar ignores the keys of a finished car and lets it coast
-      const spec = getCar(cp.socket.car);
+      const spec = getCar(cp.car);
+      if (cp.bot) {
+        const others = list.filter((o) => o !== cp).map((o) => o.body);
+        const gap = Number.isFinite(leader) ? cp.body.progress - leader : 0;
+        stepCar(cp.body, cp.bot.drive(cp.body, this.track, spec, others, gap), dt, this.track, spec, now);
+        continue;
+      }
       // usually one step; see InputQueue for late inputs
-      for (const keys of cp.socket.inputs.next()) {
+      for (const keys of cp.socket!.inputs.next()) {
         stepCar(cp.body, keys, dt, this.track, spec, now);
       }
     }
@@ -154,21 +203,22 @@ export class CarRoom extends BaseRoom {
       this.firstFinishAt ??= this.phaseTimer;
     }
 
-    const allDone = list.every((c) => c.body.finished);
+    // bots never hold a race open: once every person is home, the rest are ranked
+    const allDone = people.every((c) => c.body.finished);
     const graceOver =
       this.firstFinishAt !== null && this.phaseTimer - this.firstFinishAt >= FINISH_GRACE_SEC;
 
     if (allDone || graceOver || this.phaseTimer >= MAX_RACE_SEC) {
       // Everyone still on track is ranked by distance covered
       for (const cp of list.filter((c) => !c.body.finished).sort(byProgress)) {
-        this.dnf.add(cp.socket.id);
+        this.dnf.add(cp.id);
         this.finishCar(cp, now);
       }
       this.endRace();
     }
   }
 
-  private finishCar(cp: CarPlayer, now: number) {
+  private finishCar(cp: Racer, now: number) {
     cp.body.finished = true;
     cp.body.finishPlace = this.nextPlace++;
     cp.body.totalTime = (now - cp.body.raceStart) / 1000;
@@ -200,6 +250,8 @@ export class CarRoom extends BaseRoom {
       cp.body.finishPlace = 0;
       cp.body.best = 0;
       cp.body.v = 0;
+      // a fresh driver each race: new strength, nothing left over from the last one
+      if (cp.bot) cp.bot = new BotDriver(this.random);
     }
   }
 
@@ -209,18 +261,17 @@ export class CarRoom extends BaseRoom {
     this.results = [...this.cars.values()]
       .filter((cp) => !cp.waiting)
       .map((cp) => ({
-        id: cp.socket.id,
-        nick: cp.socket.nick,
+        id: cp.id,
+        nick: cp.nick,
         place: cp.body.finishPlace || 99,
         best: +cp.body.best.toFixed(1),
         totalTime: +cp.body.totalTime.toFixed(1),
-        finished: !this.dnf.has(cp.socket.id),
+        finished: !this.dnf.has(cp.id),
+        ...(cp.bot ? { bot: true } : {}),
       }))
       .sort((a, b) => a.place - b.place);
 
-    for (const cp of this.cars.values()) {
-      safeSend(cp.socket.ws, { type: 'race_result', results: this.results });
-    }
+    this.broadcast({ type: 'race_result', results: this.results });
   }
 
   private resetToLobby() {
@@ -239,7 +290,7 @@ export class CarRoom extends BaseRoom {
       // Others must not see a car freeze while it waits for late input: show it
       // where it is heading. Its owner gets the exact state for prediction.
       const ahead =
-        id !== p.id && canDrive(this.phase, cp.waiting)
+        id !== p.id && cp.socket && canDrive(this.phase, cp.waiting)
           ? b.v * TICK_SEC * Math.min(cp.socket.inputs.waitingTicks, 4)
           : 0;
       cars.push({
@@ -256,12 +307,13 @@ export class CarRoom extends BaseRoom {
           this.phase === 'racing' && !cp.waiting && !b.finished
             ? +((Date.now() - b.lapStart) / 1000).toFixed(1)
             : 0,
-        car: cp.socket.car,
-        color: cp.socket.color,
-        nick: cp.socket.nick,
+        car: cp.car,
+        color: cp.color,
+        nick: cp.nick,
         finished: b.finished,
         finishPlace: b.finishPlace,
         waiting: cp.waiting,
+        ...(cp.bot ? { bot: true } : {}),
       });
     }
     return {

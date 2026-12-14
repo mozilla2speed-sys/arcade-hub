@@ -4,7 +4,7 @@
  * barrier. The first control point is the start line; cars drive in point order.
  * To add a map: add an entry to DEFS. tests/tracks.test.ts checks its geometry.
  */
-export type TrackId = 'ring' | 'valley' | 'serpent';
+export type TrackId = 'ring' | 'valley' | 'serpent' | 'city' | 'glacier' | 'coast';
 
 interface TrackDef {
   id: TrackId;
@@ -41,6 +41,36 @@ const circle = (r: number, n: number): [number, number][] =>
     const a = (i / n) * Math.PI * 2;
     return [r * Math.cos(a), r * Math.sin(a)];
   });
+
+/**
+ * Streets: a polygon of corners, each corner rounded with radius about `r`.
+ * The start line is in the middle of the edge leading to the first corner.
+ */
+const streets = (corners: [number, number][], r: number): [number, number][] => {
+  const n = corners.length;
+  const out: [number, number][] = [];
+  const toward = (from: [number, number], to: [number, number], d: number): [number, number] => {
+    const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    return [from[0] + ((to[0] - from[0]) * d) / len, from[1] + ((to[1] - from[1]) * d) / len];
+  };
+  const last = corners[n - 1];
+  out.push([(last[0] + corners[0][0]) / 2, (last[1] + corners[0][1]) / 2]);
+  for (let i = 0; i < n; i++) {
+    const c = corners[i];
+    const prev = corners[(i - 1 + n) % n];
+    const next = corners[(i + 1) % n];
+    const a = toward(c, prev, r);
+    const b = toward(c, next, r);
+    // a point between the two ends, pulled towards the corner, rounds it off
+    out.push(a, [(a[0] + b[0]) / 4 + c[0] / 2, (a[1] + b[1]) / 4 + c[1] / 2], b);
+    if (i < n - 1) {
+      const len = Math.hypot(next[0] - c[0], next[1] - c[1]);
+      // long straights get points in between, so the curve stays straight
+      for (let k = 1; k * 45 < len - 2 * r - 20; k++) out.push(toward(b, toward(next, c, r), k * 45));
+    }
+  }
+  return out;
+};
 
 const DEFS: TrackDef[] = [
   {
@@ -80,6 +110,46 @@ const DEFS: TrackDef[] = [
       [-120, 135], [-165, 125], [-175, 70], [-150, 10], [-170, -50],
       [-150, -100], [-95, -105], [-45, -70], [10, -65], [55, -105],
       [120, -125], [160, -105],
+    ],
+  },
+  {
+    id: 'city',
+    name: 'Город',
+    about: 'Улицы, прямые углы и небоскрёбы',
+    laps: 3,
+    halfWidth: 8,
+    runoff: 3,
+    points: streets([
+      [130, 110], [40, 110], [40, 30], [-40, 30], [-40, 110], [-140, 110],
+      [-140, -40], [-70, -40], [-70, -110], [130, -110],
+    ], 28),
+  },
+  {
+    id: 'glacier',
+    name: 'Ледник',
+    about: 'Скользкий лёд: тормозите заранее',
+    laps: 2,
+    halfWidth: 9,
+    runoff: 5,
+    grip: 0.75,
+    points: [
+      [0, -150], [90, -140], [150, -90], [160, -10], [120, 40], [60, 50],
+      [30, 90], [50, 150], [0, 190], [-70, 170], [-120, 110], [-150, 30],
+      [-140, -60], [-90, -130],
+    ],
+  },
+  {
+    id: 'coast',
+    name: 'Побережье',
+    about: 'Набережная у моря и холмы с пальмами',
+    laps: 2,
+    halfWidth: 8,
+    runoff: 4,
+    points: [
+      [40, -170], [45, -90], [40, -10], [45, 70], [40, 150], [10, 215],
+      [-45, 225], [-75, 180], [-110, 150], [-155, 170], [-195, 130],
+      [-175, 65], [-115, 45], [-95, -15], [-135, -65], [-160, -135],
+      [-120, -200], [-50, -230], [15, -215],
     ],
   },
 ];

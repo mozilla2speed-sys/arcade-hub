@@ -374,6 +374,8 @@ export class CarGame {
         w.spin.rotation.x = r.spin;
         w.pivot.rotation.y = w.front ? t.steer : 0;
       }
+      // a name right next to the camera would cover the whole screen
+      r.tag.visible = this.camera.position.distanceTo(c.position) > 9;
       if (c.visible) dots.push({ x: c.position.x, z: c.position.z, color: paintOf(r.color), me: false });
     }
     dots.push({ x: this.view.x, z: this.view.z, color: paintOf(this.myColor), me: true });

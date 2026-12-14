@@ -30,11 +30,19 @@ const NIGHT: Palette = {
   hemi: [0xaaa6ff, 0x3a2470, 1.8], sun: [0xc9d4ff, 1.3], mountain: 0x241352,
 };
 
-const GROUND: Record<TrackId, { day: number; night: number; mountain: number }> = {
+const GROUND: Record<TrackId, { day: number; night: number; mountain: number; road?: [number, number] }> = {
   ring: { day: DAY.ground, night: NIGHT.ground, mountain: DAY.mountain },
   valley: { day: 0x3f8f45, night: 0x0f1230, mountain: 0x4f8f6c },
   serpent: { day: 0xd9b36c, night: 0x23102e, mountain: 0xc07a4a },
+  city: { day: 0x8d939c, night: 0x16122f, mountain: 0x8a93a3 },
+  glacier: { day: 0xeef4fa, night: 0x1c2452, mountain: 0xe4edf6, road: [0x8fa9c0, 0x2c3a6e] },
+  coast: { day: 0x8fbf5e, night: 0x10203a, mountain: 0x6fa27a },
 };
+
+/** World x beyond which the coast map is sea. */
+function seaLine(track: Track) {
+  return Math.max(...track.samples.map((p) => p.x)) + wallOffset(track) + 28;
+}
 
 export interface World {
   group: THREE.Group;
@@ -136,7 +144,8 @@ export function buildWorld(track: Track, theme: Theme): World {
   // inner barrier would fold over itself on the tightest corner
   const wall = wallOffset(track) + 0.85;
 
-  ribbon([-w, 0.03], [w, 0.03], () => pal.road, flatMat());
+  const road = GROUND[track.id].road?.[night ? 1 : 0] ?? pal.road;
+  ribbon([-w, 0.03], [w, 0.03], () => road, flatMat());
   for (const s of [-1, 1]) {
     ribbon([s * w, 0.05], [s * (w - 0.7), 0.05], (i) => pal.curb[Math.floor(i / 2) % 2], trimMat());
     ribbon([s * wall, 0], [s * wall, night ? 0.28 : 0.75], (i) => pal.wall[Math.floor(i / 4) % 2], trimMat());
@@ -191,13 +200,14 @@ export function buildWorld(track: Track, theme: Theme): World {
     return Math.sqrt(best);
   };
   /** random spots that keep `margin` metres from the barriers */
+  const sea = track.id === 'coast' ? seaLine(track) : Infinity;
   const scatter = (count: number, margin: number, spread = 110) => {
     const out: [number, number][] = [];
     const total = lowPower ? Math.ceil(count * 0.45) : count;
     for (let tries = 0; out.length < total && tries < total * 20; tries++) {
       const x = cx + (rand() - 0.5) * 2 * (radius + spread);
       const z = cz + (rand() - 0.5) * 2 * (radius + spread);
-      if (clearance(x, z) > wall + margin) out.push([x, z]);
+      if (x < sea - 6 && clearance(x, z) > wall + margin) out.push([x, z]);
     }
     return out;
   };
@@ -238,6 +248,80 @@ export function buildWorld(track: Track, theme: Theme): World {
       homes.map((h) => ({ x: h.x, y: 1.8 * h.size, z: h.z, sx: h.size, sy: h.size, sz: h.size, turn: h.turn })));
     instances(new THREE.ConeGeometry(4.6, 2.6, 4).rotateY(Math.PI / 4), lit(night ? 0x7a2f6c : 0xb5473a),
       homes.map((h) => ({ x: h.x, y: 4.9 * h.size, z: h.z, sx: h.size, sy: h.size, sz: h.size * 0.85, turn: h.turn })));
+  } else if (track.id === 'city') {
+    // blocks of towers with lit windows
+    const towers = scatter(150, 7, 120).map(([x, z]) => {
+      const near = clearance(x, z) < wall + 30;
+      return { x, z, w: 10 + rand() * 12, d: 10 + rand() * 12, h: (near ? 8 : 14) + rand() * (near ? 18 : 40) };
+    });
+    const shades = night ? [0x221c4a, 0x2b2160, 0x1a1840] : [0xc9ccd4, 0x9aa3b5, 0xe0d2c0, 0x7d8aa5, 0xb7c4d6];
+    instances(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({
+      map: windows(false), emissiveMap: night ? windows(true) : null,
+      emissive: night ? 0xffffff : 0x000000, roughness: 0.8,
+    }), towers.map((b) => ({
+      x: b.x, y: b.h / 2, z: b.z, sx: b.w, sy: b.h, sz: b.d, turn: 0,
+      color: shades[Math.floor(rand() * shades.length)],
+    })));
+    trees(scatter(40, 3, 30), night ? 0x1f5b66 : 0x3c8a3e);
+  } else if (track.id === 'glacier') {
+    // snowy firs, blocks of ice and drifts
+    const firs = scatter(260, 5, 100);
+    const sizes = firs.map(() => 0.7 + rand() * 0.9);
+    instances(new THREE.CylinderGeometry(0.25, 0.35, 2, 6), lit(0x5b3f2a),
+      firs.map(([x, z], i) => ({ x, y: sizes[i], z, sx: sizes[i], sy: sizes[i], sz: sizes[i] })));
+    instances(new THREE.ConeGeometry(2, 5.5, 7), lit(night ? 0x16404a : 0x24573a),
+      firs.map(([x, z], i) => ({ x, y: 4.4 * sizes[i], z, sx: sizes[i], sy: sizes[i], sz: sizes[i] })));
+    instances(new THREE.ConeGeometry(1.2, 2.4, 7), lit(night ? 0xc8d4ff : 0xffffff),
+      firs.map(([x, z], i) => ({ x, y: 6.6 * sizes[i], z, sx: sizes[i], sy: sizes[i], sz: sizes[i] })));
+    instances(new THREE.DodecahedronGeometry(2, 0),
+      new THREE.MeshStandardMaterial({ color: night ? 0x5fd0ff : 0xa6dcf5, roughness: 0.15, metalness: 0.1, flatShading: true }),
+      scatter(90, 4, 70).map(([x, z]) => {
+        const s = 0.6 + rand() * 1.6;
+        return { x, y: s * 0.6, z, sx: s, sy: s * (0.8 + rand()), sz: s, turn: rand() * 6 };
+      }));
+    instances(new THREE.SphereGeometry(3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), lit(night ? 0x2a3470 : 0xf7fbff),
+      scatter(60, 3, 80).map(([x, z]) => {
+        const s = 0.6 + rand() * 1.4;
+        return { x, y: 0, z, sx: s * 1.6, sy: s * 0.5, sz: s, turn: rand() * 6 };
+      }), false);
+  } else if (track.id === 'coast') {
+    // sea, beach and palms
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(1200, 2400),
+      new THREE.MeshStandardMaterial({ color: night ? 0x0b2a5c : 0x2a9fd6, roughness: 0.25, metalness: 0.2 }),
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.set(sea + 600, 0.01, cz);
+    const beach = new THREE.Mesh(new THREE.PlaneGeometry(30, 2400), lit(night ? 0x3a3560 : 0xf1dc9e));
+    beach.rotation.x = -Math.PI / 2;
+    beach.position.set(sea - 12, 0.005, cz);
+    beach.receiveShadow = true;
+    group.add(water, beach);
+    const palms = [
+      ...scatter(110, 4, 90),
+      // a row along the promenade
+      ...Array.from({ length: Math.ceil(track.length / 30) }, (_, i) => pointAt(track, i * 30))
+        .filter((p) => p.x > sea - 60)
+        .map((p): [number, number] => [sea - 14 + rand() * 4, p.z])
+        .filter(([x, z]) => clearance(x, z) > wall + 3),
+    ];
+    const lean = palms.map(() => (rand() - 0.5) * 0.5);
+    const tall = palms.map(() => 0.8 + rand() * 0.6);
+    instances(new THREE.CylinderGeometry(0.22, 0.38, 7, 6), lit(night ? 0x4a3a5c : 0x8a6a45),
+      palms.map(([x, z], i) => ({ x: x + lean[i] * 3 * tall[i], y: 3.5 * tall[i], z, sx: tall[i], sy: tall[i], sz: tall[i] })));
+    const fronds: Placement[] = [];
+    palms.forEach(([x, z], i) => {
+      for (let k = 0; k < 5; k++) {
+        fronds.push({ x: x + lean[i] * 6 * tall[i], y: 7 * tall[i], z, sx: tall[i], sy: tall[i], sz: tall[i], turn: (k / 5) * Math.PI * 2 + i });
+      }
+    });
+    instances(new THREE.BoxGeometry(0.9, 0.12, 4.2).translate(0, -0.4, 2).rotateX(0.35), lit(night ? 0x1d7a6a : 0x2f8f3a), fronds);
+    // little beach houses inland
+    const huts = scatter(18, 10, 60).map(([x, z]) => ({ x, z, turn: rand() * Math.PI }));
+    instances(new THREE.BoxGeometry(5, 3, 4), lit(night ? 0x3d2f6a : 0xffffff),
+      huts.map((h) => ({ x: h.x, y: 1.5, z: h.z, sx: 1, sy: 1, sz: 1, turn: h.turn })));
+    instances(new THREE.ConeGeometry(4, 2, 4).rotateY(Math.PI / 4), lit(night ? 0x2f6f9a : 0x2a8fc7),
+      huts.map((h) => ({ x: h.x, y: 4, z: h.z, sx: 1, sy: 1, sz: 0.8, turn: h.turn })));
   } else {
     // canyon: rocks, mesas and cacti
     const rock = night ? 0x5a2a68 : 0xb8683c;
@@ -319,7 +403,9 @@ export function buildWorld(track: Track, theme: Theme): World {
     const a = (i / 28) * Math.PI * 2;
     const r = radius + 230 + rand() * 90;
     const h = 40 + rand() * 70;
-    peaks.push({ x: cx + Math.cos(a) * r, y: h / 2 - 2, z: cz + Math.sin(a) * r, sx: 55 + rand() * 45, sy: h, sz: 55 + rand() * 45 });
+    const x = cx + Math.cos(a) * r;
+    if (x > sea - 40) continue;
+    peaks.push({ x, y: h / 2 - 2, z: cz + Math.sin(a) * r, sx: 55 + rand() * 45, sy: h, sz: 55 + rand() * 45 });
   }
   instances(new THREE.ConeGeometry(1, 1, 6),
     new THREE.MeshStandardMaterial({ color: night ? pal.mountain : GROUND[track.id].mountain, roughness: 1, flatShading: true }),
@@ -369,6 +455,31 @@ export function buildWorld(track: Track, theme: Theme): World {
       sun.position.copy(target).add(SUN_OFFSET);
     },
   };
+}
+
+/** Rows of windows for the city towers; `lit` gives the glow map for the night. */
+function windows(lit: boolean) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = lit ? '#000000' : '#ffffff';
+  g.fillRect(0, 0, 64, 128);
+  const rand = seeded(lit ? 77 : 11);
+  for (let row = 0; row < 16; row++) {
+    for (let col = 0; col < 6; col++) {
+      if (lit) {
+        if (rand() < 0.45) continue;
+        g.fillStyle = rand() < 0.7 ? '#ffd27a' : '#29e6ff';
+      } else {
+        g.fillStyle = rand() < 0.15 ? '#9fb3c8' : '#5b6b80';
+      }
+      g.fillRect(4 + col * 10, 4 + row * 8, 6, 5);
+    }
+  }
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 function textTexture(text: string, background: string, color: string) {

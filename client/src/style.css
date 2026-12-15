@@ -213,6 +213,40 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--primary); o
   #panel { max-height: calc(100% - 140px); }
 }
 
+/* ---------- «Чёрная дыра» ---------- */
+#holeHud { position: absolute; inset: 0; z-index: 5; }
+#holeTouch { position: absolute; inset: 0; touch-action: none; }
+#holeBoard {
+  position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top));
+  width: 230px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px;
+  pointer-events: none;
+}
+#holeBoard small { font-size: 12px; opacity: 0.75; overflow-wrap: anywhere; }
+#holeBoardList { display: flex; flex-direction: column; gap: 3px; }
+#holeTop {
+  position: absolute; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%);
+  pointer-events: none;
+}
+#holeActions {
+  position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex; gap: 8px;
+}
+#holeActions button { height: 44px; padding: 0 14px; }
+#stickBase, #stickKnob {
+  position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none;
+}
+#stickBase { width: 120px; height: 120px; margin: -60px 0 0 -60px; border: 3px solid rgba(255,255,255,.7); background: rgba(0,0,0,.18); }
+#stickKnob { width: 52px; height: 52px; margin: -26px 0 0 -26px; background: rgba(255,255,255,.85); }
+@media (max-width: 640px) {
+  #holeBoard { width: 150px; font-size: 12px; padding: 6px 8px; }
+  #holeBoard small { display: none; }
+  #holeTop { left: auto; right: calc(10px + env(safe-area-inset-right)); transform: none; gap: 12px; padding: 5px 10px; }
+  #holeTop .stat b { font-size: 20px; }
+  #holeActions button { height: 40px; padding: 0 10px; font-size: 13px; }
+}
+.chips.two { grid-template-columns: repeat(2, 1fr); }
+#gameList .chip { min-height: 40px; font-weight: 700; }
+
 /* ---------- race ---------- */
 #hud { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 #hud button { pointer-events: auto; }

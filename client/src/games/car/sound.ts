@@ -155,6 +155,7 @@ function sweep(from: number, to: number, seconds: number, volume = 0.14, type: O
 }
 
 export const sfx = {
+  gulp: () => sweep(520, 160, 0.16, 0.08, 'sine'),
   pickup: () => {
     tone(880, 0.08, 0, 0.12, 'triangle');
     tone(1320, 0.14, 0.07, 0.12, 'triangle');

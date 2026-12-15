@@ -3,7 +3,8 @@ import type { CarId } from './games/car/cars.js';
 import type { TrackId } from './games/car/tracks.js';
 import type { ItemId } from './games/car/items.js';
 
-export type GameId = 'car' | 'hole'; // hole later
+/** car: Turbo Poyga races; hole: «Чёрная дыра» */
+export type GameId = 'car' | 'hole';
 
 export type RacePhase = 'lobby' | 'countdown' | 'racing' | 'finished';
 
@@ -45,6 +46,9 @@ export interface InputState {
   brake: boolean;
   /** use the power-up: true on one input per press */
   fire?: boolean;
+  /** «Чёрная дыра»: on-screen stick, world x and z, -1..1 (keys are used without it) */
+  sx?: number;
+  sy?: number;
 }
 
 // ---- Server → Client ----
@@ -84,8 +88,52 @@ export type ServerMessage =
   | { type: 'room_full' }
   | { type: 'countdown'; seconds: number }
   | { type: 'race_result'; results: RaceResultRow[] }
+  | {
+      type: 'hole_state';
+      tick: number;
+      phase: HolePhase;
+      countdown?: number;
+      /** seconds left in the round while playing, until the next round when finished */
+      timeLeft: number;
+      /** the city of this round: buildCity(seed) */
+      seed: number;
+      holes: HoleView[];
+      /** objects swallowed since the last state sent to this player */
+      eaten?: number[];
+      /** every object swallowed so far: sent once, after joining or with a new city */
+      eatenAll?: number[];
+      ack: number;
+    }
+  | { type: 'hole_result'; results: HoleResultRow[] }
   /** something to show or hear once: an explosion, a saved hit */
   | { type: 'fx'; kind: 'boom' | 'shield'; x: number; z: number; target?: string };
+
+export type HolePhase = 'lobby' | 'countdown' | 'playing' | 'finished';
+
+export interface HoleView {
+  id: string;
+  nick: string;
+  color: number;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  r: number;
+  score: number;
+  /** swallowed: back in a moment */
+  dead?: boolean;
+  bot?: boolean;
+}
+
+export interface HoleResultRow {
+  id: string;
+  nick: string;
+  place: number;
+  score: number;
+  /** largest size reached, radius in m */
+  size: number;
+  bot?: boolean;
+}
 
 export interface ShotState {
   id: number;

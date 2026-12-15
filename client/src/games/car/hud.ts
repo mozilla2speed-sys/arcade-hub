@@ -86,6 +86,7 @@ export function graceText(left: number | undefined) {
 
 export function showResults(rows: RaceResultRow[], myId: string) {
   const mine = rows.find((r) => r.id === myId);
+  setText('resultsTitle', 'ФИНИШ');
   setText(
     'resultsSummary',
     !mine ? 'Вы стартуете в следующем заезде' : mine.finished ? `Вы заняли ${mine.place}-е место` : `Вы не успели финишировать · ${mine.place}-е место`,

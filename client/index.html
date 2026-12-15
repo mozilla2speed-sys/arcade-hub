@@ -18,7 +18,7 @@
   <div id="menu">
     <header id="menuTop">
       <h1 id="logo">TURBO<br>POYGA</h1>
-      <p class="tagline">Гонки с друзьями · до 8 игроков</p>
+      <p class="tagline">Игры с друзьями · до 8 игроков</p>
       <div id="themeSwitch" class="box" role="group" aria-label="Стиль игры">
         <button type="button" data-theme-choice="day">Аркада</button>
         <button type="button" data-theme-choice="night">Неон</button>
@@ -35,25 +35,35 @@
           </div>
           <button id="lanQrBtn" class="btn" type="button">QR-код</button>
         </div>
+        <div id="gameList" class="chips two" role="radiogroup" aria-label="Игра">
+          <button type="button" class="chip" role="radio" data-game-choice="car">Гонки</button>
+          <button type="button" class="chip" role="radio" data-game-choice="hole">Чёрная дыра</button>
+        </div>
         <input id="nick" class="field" maxlength="14" placeholder="Ваш ник" aria-label="Ваш ник" autocomplete="off">
 
         <div id="friends" hidden>
           <label for="code">Код комнаты</label>
           <input id="code" class="field" maxlength="20" placeholder="garage" value="garage" autocomplete="off">
           <label class="toggle"><input id="botsToggle" type="checkbox" checked> Добавить ботов, если гонщиков мало</label>
-          <label class="toggle"><input id="weaponsToggle" type="checkbox" checked> Бонусы и оружие на трассе</label>
-          <p class="hint">Назовите друзьям этот код. Трассу и ботов выбирает тот, кто создаёт комнату.</p>
+          <label class="toggle" data-game="car"><input id="weaponsToggle" type="checkbox" checked> Бонусы и оружие на трассе</label>
+          <p class="hint">Назовите друзьям этот код. Игру, трассу и ботов выбирает тот, кто создаёт комнату.</p>
         </div>
 
-        <section>
+        <section data-game="hole">
+          <h2>Чёрная дыра</h2>
+          <p class="hint">Вы — дыра в земле. Глотайте всё, что меньше вас: людей, машины, дома. Растите и глотайте дыры поменьше, убегайте от больших. Раунд 2 минуты, побеждают очки.</p>
+          <p class="hint">Управление: тяните пальцем или мышью в любом месте экрана, или WASD / стрелки.</p>
+        </section>
+
+        <section data-game="car">
           <h2>Машина</h2>
           <div id="carList" class="chips four" role="radiogroup" aria-label="Тип машины"></div>
           <p class="hint" id="carAbout"></p>
           <div id="carStats"></div>
-          <div id="colorList" role="radiogroup" aria-label="Цвет машины"></div>
         </section>
+        <div id="colorList" role="radiogroup" aria-label="Цвет"></div>
 
-        <section>
+        <section data-game="car">
           <h2>Трасса</h2>
           <div id="mapList" class="chips three" role="radiogroup" aria-label="Трасса"></div>
           <p class="hint" id="mapAbout"></p>
@@ -132,6 +142,26 @@
     </div>
   </div>
 
+  <div id="holeHud" hidden>
+    <div id="holeTouch" aria-label="Поле: тяните, чтобы двигать дыру"></div>
+    <aside id="holeBoard" class="box">
+      <strong>Счёт</strong>
+      <small id="holeRoom"></small>
+      <div id="holeBoardList"></div>
+    </aside>
+    <div id="holeTop" class="box stats">
+      <div class="stat"><span>ВРЕМЯ</span><b id="holeTime">2:00</b></div>
+      <div class="stat"><span>ОЧКИ</span><b id="holeScore">0</b></div>
+    </div>
+    <div id="holeActions">
+      <button id="holeSound" class="box" type="button">Звук: вкл</button>
+      <button id="holeLink" class="box" type="button">Ссылка</button>
+      <button id="holeBack" class="box" type="button">Меню</button>
+    </div>
+    <div id="stickBase" hidden></div>
+    <div id="stickKnob" hidden></div>
+  </div>
+
   <div id="overlay" aria-live="assertive">
     <div id="overlayText"></div>
     <div id="overlaySub"></div>
@@ -140,7 +170,7 @@
   <div id="results">
     <div id="resultsBox" class="box">
       <div class="checker" aria-hidden="true"></div>
-      <h2>ФИНИШ</h2>
+      <h2 id="resultsTitle">ФИНИШ</h2>
       <p id="resultsSummary"></p>
       <div id="resultsList"></div>
       <p id="nextRace"></p>

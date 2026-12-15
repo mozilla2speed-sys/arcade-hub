@@ -9,6 +9,7 @@ import {
   MAX_CODE_LEN,
 } from '../../../shared/src/messages.js';
 import { CarRoom } from '../games/car/CarRoom.js';
+import { HoleRoom } from '../games/hole/HoleRoom.js';
 import { BaseRoom, type PlayerSocket, safeSend } from './BaseRoom.js';
 import { parseClientMessage } from './protocol.js';
 import { InputQueue } from './InputQueue.js';
@@ -139,8 +140,8 @@ export class RoomManager {
   }
 
   private createRoom(code: string, game: GameId, map: TrackId, bots: boolean, weapons: boolean): BaseRoom {
-    // only the racing game exists so far
-    const room: BaseRoom = new CarRoom(code, map, { bots, weapons });
+    const room: BaseRoom =
+      game === 'hole' ? new HoleRoom(code, { bots }) : new CarRoom(code, map, { bots, weapons });
     this.rooms.set(code, room);
     return room;
   }

@@ -67,5 +67,11 @@ function sanitizeInput(k: Record<string, unknown>): InputState {
     right: k.right === true,
     brake: k.brake === true,
     fire: k.fire === true,
+    ...(isStick(k.sx) ? { sx: +k.sx.toFixed(2) } : {}),
+    ...(isStick(k.sy) ? { sy: +k.sy.toFixed(2) } : {}),
   };
+}
+
+function isStick(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v) && v >= -1 && v <= 1;
 }

@@ -22,7 +22,9 @@ import {
   getTrack,
   isTrackId,
 } from '../../shared/src/games/car/tracks.js';
-import type { ServerMessage } from '../../shared/src/messages.js';
+import type { GameId, ServerMessage } from '../../shared/src/messages.js';
+import { HoleGame } from './games/hole/HoleGame.js';
+import { resetHoleBoard } from './games/hole/holeHud.js';
 import { drawQr, loadLanUrls, shareOrigin } from './lan.js';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -86,8 +88,12 @@ const choice: PreviewChoice = {
 
 let net: NetClient | null = null;
 let connecting = false;
-let game: CarGame | null = null;
-let currentRoom = { code: '', map: choice.map };
+/** which game the menu is set to; a shared link without `game` is a race */
+let gameChoice: GameId = urlCode
+  ? params.get('game') === 'hole' ? 'hole' : 'car'
+  : load('turbo_game') === 'hole' ? 'hole' : 'car';
+let game: CarGame | HoleGame | null = null;
+let currentRoom: { code: string; map: string; game: GameId } = { code: '', map: choice.map, game: gameChoice };
 /** the map the player asked for, to tell them when the room has another one */
 let wantedMap = choice.map;
 
@@ -166,6 +172,10 @@ const STAT_NAMES: [keyof CarSpec['stats'], string][] = [
 
 function render() {
   document.body.dataset.theme = choice.theme;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-game]')) el.hidden = el.dataset.game !== gameChoice;
+  for (const button of document.querySelectorAll<HTMLElement>('[data-game-choice]')) {
+    button.setAttribute('aria-checked', String(button.dataset.gameChoice === gameChoice));
+  }
   for (const button of document.querySelectorAll<HTMLElement>('[data-theme-choice]')) {
     button.setAttribute('aria-pressed', String(button.dataset.themeChoice === choice.theme));
   }
@@ -204,6 +214,14 @@ function render() {
   preview?.set({ ...choice });
 }
 
+for (const button of document.querySelectorAll<HTMLElement>('[data-game-choice]')) {
+  button.addEventListener('click', () => {
+    gameChoice = button.dataset.gameChoice === 'hole' ? 'hole' : 'car';
+    save('turbo_game', gameChoice);
+    render();
+  });
+}
+
 for (const button of document.querySelectorAll<HTMLElement>('[data-theme-choice]')) {
   button.addEventListener('click', () => {
     choice.theme = button.dataset.themeChoice as Theme;
@@ -237,9 +255,10 @@ const updateLayout = () => {
 addEventListener('resize', updateLayout);
 updateLayout();
 
-function showGameUI(show: boolean) {
+function showGameUI(show: boolean, which: GameId = 'car') {
   menu.hidden = show;
-  hud.hidden = !show;
+  hud.hidden = !(show && which === 'car');
+  byId('holeHud').hidden = !(show && which === 'hole');
   if (show) preview?.stop();
   else preview?.start();
 }
@@ -259,11 +278,12 @@ function disconnect() {
 let lanUrls: string[] = [];
 
 /** `origin`: the page's own by default; links for friends use shareOrigin(). */
-function roomUrl(code: string, map: string, origin = location.origin) {
+function roomUrl(code: string, map: string, origin = location.origin, which: GameId = gameChoice) {
   const u = new URL(location.pathname, origin);
   u.searchParams.set('code', code);
-  // whoever opens the link first creates the room, so the map travels with it
-  u.searchParams.set('map', map);
+  // whoever opens the link first creates the room, so the game and map travel with it
+  if (which === 'hole') u.searchParams.set('game', 'hole');
+  else u.searchParams.set('map', map);
   return u.toString();
 }
 
@@ -289,7 +309,7 @@ byId('shareMenu').addEventListener('click', async () => {
 copyLinkBtn.addEventListener('click', async () => {
   copyLinkBtn.blur();
   if (!currentRoom.code) return;
-  if (await copyRoomLink(roomUrl(currentRoom.code, currentRoom.map, shareOrigin(lanUrls)))) {
+  if (await copyRoomLink(roomUrl(currentRoom.code, currentRoom.map, shareOrigin(lanUrls), currentRoom.game))) {
     copyLinkBtn.textContent = 'Скопировано';
     setTimeout(() => {
       copyLinkBtn.textContent = 'Ссылка';
@@ -297,16 +317,32 @@ copyLinkBtn.addEventListener('click', async () => {
   }
 });
 
-function renderSoundButton() {
-  soundBtn.textContent = isMuted() ? 'Звук: выкл' : 'Звук: вкл';
-  soundBtn.setAttribute('aria-pressed', String(!isMuted()));
-}
-soundBtn.addEventListener('click', () => {
-  setMuted(!isMuted());
-  renderSoundButton();
-  // a focused button would also react to Space, the handbrake
-  soundBtn.blur();
+const holeLink = byId('holeLink');
+holeLink.addEventListener('click', async () => {
+  holeLink.blur();
+  if (!currentRoom.code) return;
+  if (await copyRoomLink(roomUrl(currentRoom.code, currentRoom.map, shareOrigin(lanUrls), 'hole'))) {
+    holeLink.textContent = 'Скопировано';
+    setTimeout(() => {
+      holeLink.textContent = 'Ссылка';
+    }, 1500);
+  }
 });
+
+function renderSoundButton() {
+  for (const button of [soundBtn, byId('holeSound')]) {
+    button.textContent = isMuted() ? 'Звук: выкл' : 'Звук: вкл';
+    button.setAttribute('aria-pressed', String(!isMuted()));
+  }
+}
+for (const button of [soundBtn, byId('holeSound')]) {
+  button.addEventListener('click', () => {
+    setMuted(!isMuted());
+    renderSoundButton();
+    // a focused button would also react to Space, the handbrake
+    button.blur();
+  });
+}
 renderSoundButton();
 
 function openActions(open: boolean) {
@@ -348,7 +384,7 @@ async function start(quick: boolean) {
     nick,
     code: quick ? undefined : code,
     quick,
-    game: 'car',
+    game: gameChoice,
     map: choice.map,
     bots: quick ? undefined : botsToggle.checked,
     weapons: quick ? undefined : weaponsToggle.checked,
@@ -360,9 +396,16 @@ async function start(quick: boolean) {
 function handleMessage(msg: ServerMessage) {
   if (msg.type === 'welcome') {
     setStatus('');
-    currentRoom = { code: msg.roomCode, map: msg.map };
+    currentRoom = { code: msg.roomCode, map: msg.map, game: msg.game };
     // reflect the real room in the address without a reload
-    history.replaceState(null, '', roomUrl(msg.roomCode, msg.map));
+    history.replaceState(null, '', roomUrl(msg.roomCode, msg.map, location.origin, msg.game));
+    if (msg.game === 'hole') {
+      showGameUI(true, 'hole');
+      game = new HoleGame(net!, msg.playerId, msg.roomCode, msg.players, choice.theme);
+      game.start();
+      if (params.get('debug') === '1') (window as unknown as { turboGame?: HoleGame }).turboGame = game;
+      return;
+    }
     byId('popRoom').textContent =
       `Комната: ${msg.roomCode}` +
       (msg.map !== wantedMap ? ` · трасса этой комнаты: ${getTrack(msg.map).name}` : '');
@@ -398,7 +441,8 @@ function stopGame() {
     game = null;
   }
   disconnect();
-  currentRoom = { code: '', map: choice.map };
+  currentRoom = { code: '', map: choice.map, game: gameChoice };
+  resetHoleBoard();
   if (wasPlaying) showGameUI(false);
   setJoinButtons(true);
 }
@@ -412,6 +456,7 @@ function leave() {
 joinBtn.addEventListener('click', () => start(false));
 quickBtn.addEventListener('click', () => start(true));
 byId('back').addEventListener('click', leave);
+byId('holeBack').addEventListener('click', leave);
 byId('resultsBack').addEventListener('click', leave);
 
 nickInput.addEventListener('keydown', (e) => {

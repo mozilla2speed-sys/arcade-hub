@@ -17,6 +17,10 @@ import {
 
 export const R = 0.38; // wheel radius
 export const WB = 2.8; // wheelbase
+/** how much tighter than its grip a car may steer */
+export const STEER_ASSIST = 1.6;
+/** share of the grip exceeded in a corner that is taken off the speed, per second */
+export const CORNER_SCRUB = 1.2;
 
 export interface CarBody {
   x: number;
@@ -143,10 +147,15 @@ export function stepCar(
 
   const aLong = (car.v - v0) / (dt || 1e-6);
 
+  // Arcade steering: the wheel turns further than the tyres can hold, and the
+  // car pays for it with speed, so a corner taken too fast still gets round
   const dir = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-  const maxS = Math.min(0.55, Math.atan((spec.grip * track.grip * WB) / (car.v * car.v + 1)));
-  car.steer += (dir * maxS - car.steer) * Math.min(1, (dir ? 6 : 9) * dt);
+  const grip = spec.grip * track.grip;
+  const maxS = Math.min(0.55, Math.atan((grip * STEER_ASSIST * WB) / (car.v * car.v + 1)));
+  car.steer += (dir * maxS - car.steer) * Math.min(1, (dir ? 9 : 12) * dt);
   const t = Math.tan(car.steer);
+  const overGrip = ((car.v * car.v) / WB) * Math.abs(t) - grip;
+  if (overGrip > 0) car.v -= Math.sign(car.v) * overGrip * CORNER_SCRUB * dt;
 
   car.heading += (car.v / WB) * t * dt;
   move(car, dt);

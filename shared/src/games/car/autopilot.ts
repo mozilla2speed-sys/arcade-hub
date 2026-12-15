@@ -31,7 +31,8 @@ export function autopilot(car: CarBody, track: Track, spec: CarSpec, style: Driv
     const b = pointAt(track, car.progress + d + 4);
     const bend = Math.acos(Math.max(-1, Math.min(1, a.tx * b.tx + a.tz * b.tz))) / 8;
     if (bend < 1e-3) continue;
-    const corner = Math.sqrt((grip * 0.95) / bend);
+    // a little faster than the grip alone allows: the steering assist scrubs the rest
+    const corner = Math.sqrt((grip * 1.45) / bend);
     limit = Math.min(limit, Math.sqrt(corner * corner + 2 * spec.brake * 0.6 * Math.max(0, d - 6)));
   }
   limit *= pace;

@@ -501,18 +501,19 @@ export class CarGame {
 
   private followCamera(dt: number, snap = false) {
     const speed = Math.abs(this.pred.v);
-    const dist = 7.8 + speed * 0.03;
+    const dist = 8.2 + speed * 0.03;
+    // high enough to see the next corner over the cars ahead
     const target = this.cameraTarget.set(
       this.view.x - Math.sin(this.view.heading) * dist,
-      3.3,
+      4.1,
       this.view.z - Math.cos(this.view.heading) * dist,
     );
     if (snap) this.camera.position.copy(target);
     else this.camera.position.lerp(target, 1 - Math.exp(-10 * dt));
     this.camera.lookAt(
-      this.view.x + Math.sin(this.view.heading) * 4,
-      1.3,
-      this.view.z + Math.cos(this.view.heading) * 4,
+      this.view.x + Math.sin(this.view.heading) * 7,
+      1.2,
+      this.view.z + Math.cos(this.view.heading) * 7,
     );
     // a tall phone screen needs a wider vertical angle to see the turns
     const base = this.camera.aspect < 1 ? 70 : 60;

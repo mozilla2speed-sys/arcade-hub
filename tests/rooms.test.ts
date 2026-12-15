@@ -23,9 +23,9 @@ function setup(t: TestContext) {
     };
   };
 
-  /** Two open rooms: a full 'ring' one forces a second room, then somebody leaves the first. */
+  /** Two open rooms: a full 'city' one forces a second room, then somebody leaves the first. */
   const twoRooms = () => {
-    const ring = Array.from({ length: 8 }, () => join({ quick: true, map: 'ring' }));
+    const ring = Array.from({ length: 8 }, () => join({ quick: true, map: 'city' }));
     const valley = join({ quick: true, map: 'valley' });
     manager.disconnect(ring[0].player);
     return { ring: ring[1], valley };
@@ -59,7 +59,7 @@ test('quick play finds players on another track and reports that track', (t) => 
   const { join } = setup(t);
   const first = join({ quick: true, map: 'valley' });
   assert.equal(first.map, 'valley', 'a new room gets the chosen track');
-  const second = join({ quick: true, map: 'ring' });
+  const second = join({ quick: true, map: 'city' });
   assert.equal(second.code, first.code);
   assert.equal(second.map, 'valley');
 });
@@ -75,12 +75,12 @@ test('a room that starts soon wins over the chosen track in mid race', (t) => {
   const { join, twoRooms, startRace } = setup(t);
   const { ring, valley } = twoRooms();
   startRace(ring);
-  assert.equal(join({ quick: true, map: 'ring' }).code, valley.code);
+  assert.equal(join({ quick: true, map: 'city' }).code, valley.code);
 });
 
 test('quick play joins a running race rather than leaving the player alone', (t) => {
   const { join, startRace } = setup(t);
-  const first = join({ quick: true, map: 'ring' });
+  const first = join({ quick: true, map: 'city' });
   startRace(first);
   assert.equal(join({ quick: true, map: 'valley' }).code, first.code);
 });

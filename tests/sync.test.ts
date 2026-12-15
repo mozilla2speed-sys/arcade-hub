@@ -165,7 +165,7 @@ test('prediction stays exact when inputs arrive unevenly', (t) => {
   assert.ok(worst < 0.25, `largest correction was ${worst.toFixed(3)} m`);
 });
 
-for (const map of ['ring', 'valley', 'serpent'] as const) {
+for (const map of ['city', 'valley', 'serpent'] as const) {
   test(`prediction matches the server when state arrives late (${map})`, (t) => {
     const r = makeRoom(t, map);
     const a = r.join('a');

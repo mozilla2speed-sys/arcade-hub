@@ -13,7 +13,7 @@ import type { PlayerSocket } from '../server/src/rooms/BaseRoom.js';
 const withBots = (seed = 1) => ({ bots: true, random: seededRandom(seed) });
 
 test('bots fill the grid up to BOT_FILL cars and make room for people', (t) => {
-  const r = makeRoom(t, 'ring', withBots());
+  const r = makeRoom(t, 'city', withBots());
   const a = r.join('a');
   let cars = r.state(a).cars;
   assert.equal(cars.length, BOT_FILL);
@@ -62,11 +62,11 @@ for (const track of TRACKS) {
 }
 
 test('the race ends as soon as every person has finished', (t) => {
-  const r = makeRoom(t, 'ring', withBots());
+  const r = makeRoom(t, 'city', withBots());
   const a = r.join('a');
   r.runUntil('racing', a);
   r.tick();
-  r.body(a).laps = getTrack('ring').laps;
+  r.body(a).laps = getTrack('city').laps;
   r.tick();
   assert.equal(r.state(a).phase, 'finished');
   const results = r.results(a)!;
@@ -76,7 +76,7 @@ test('the race ends as soon as every person has finished', (t) => {
 });
 
 test('the race resets when only bots are left in it', (t) => {
-  const r = makeRoom(t, 'ring', withBots());
+  const r = makeRoom(t, 'city', withBots());
   const a = r.join('a');
   r.runUntil('racing', a);
   const late = r.join('late');

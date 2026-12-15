@@ -7,7 +7,7 @@ import type { CarBody } from '../shared/src/games/car/physics.js';
 
 /** Move a car to `metres` past the start line. */
 function place(body: CarBody, metres: number) {
-  const p = pointAt(getTrack('ring'), metres);
+  const p = pointAt(getTrack('city'), metres);
   Object.assign(body, { x: p.x, z: p.z, progress: metres, heading: Math.atan2(p.tx, p.tz) });
 }
 
@@ -23,7 +23,7 @@ test('others get the full grace period even after a long race', (t) => {
 
   place(r.body(mid), 20);
   place(r.body(slow), 8);
-  r.body(leader).laps = getTrack('ring').laps;
+  r.body(leader).laps = getTrack('city').laps;
   r.tick();
 
   for (let i = 0; i < (FINISH_GRACE_SEC - 1) * 20; i++) r.tick();

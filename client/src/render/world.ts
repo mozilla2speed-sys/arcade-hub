@@ -31,7 +31,6 @@ const NIGHT: Palette = {
 };
 
 const GROUND: Record<TrackId, { day: number; night: number; mountain: number; road?: [number, number] }> = {
-  ring: { day: DAY.ground, night: NIGHT.ground, mountain: DAY.mountain },
   valley: { day: 0x3f8f45, night: 0x0f1230, mountain: 0x4f8f6c },
   serpent: { day: 0xd9b36c, night: 0x23102e, mountain: 0xc07a4a },
   city: { day: 0x8d939c, night: 0x16122f, mountain: 0x8a93a3 },
@@ -238,9 +237,7 @@ export function buildWorld(track: Track, theme: Theme): World {
       spots.map(([x, z], i) => ({ x, y: 4.2 * sizes[i], z, sx: sizes[i], sy: sizes[i], sz: sizes[i] })));
   };
 
-  if (track.id === 'ring') {
-    trees(scatter(110, 22), night ? 0x1f5b66 : 0x2f7a34);
-  } else if (track.id === 'valley') {
+  if (track.id === 'valley') {
     trees(scatter(420, 6), night ? 0x1c4c63 : 0x2c6b30);
     // village houses
     const homes = scatter(26, 12, 50).map(([x, z]) => ({ x, z, turn: rand() * Math.PI, size: 0.8 + rand() * 0.5 }));
@@ -343,8 +340,8 @@ export function buildWorld(track: Track, theme: Theme): World {
       cacti.map(([x, z]) => ({ x, y: 1.9, z, sx: 1, sy: 1, sz: 1, turn: rand() * 6 })));
   }
 
-  // grandstands along the start straight (all around the stadium ring)
-  const standSpots = track.id === 'ring' ? [0, 0.12, 0.38, 0.5, 0.62, 0.88] : [0.01, 0.96];
+  // grandstands along the start straight
+  const standSpots = [0.01, 0.96];
   const crowd: Placement[] = [];
   const heads: Placement[] = [];
   const shirts = [0xffc928, 0xe0262f, 0x1769e0, 0xffffff, 0x18a058, 0xff3da5];

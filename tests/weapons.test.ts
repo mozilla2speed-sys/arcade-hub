@@ -12,7 +12,7 @@ import { getCar } from '../shared/src/games/car/cars.js';
 import { autopilot } from '../shared/src/games/car/autopilot.js';
 import { MAX_RACE_SEC, type CarState, type InputState } from '../shared/src/messages.js';
 
-const track = getTrack('ring');
+const track = getTrack('city');
 const spec = getCar('sedan');
 const DT = 0.05;
 const gas = (patch: Partial<InputState> = {}): InputState => ({
@@ -160,7 +160,7 @@ test('state: power-ups only in rooms that have them, each player sees only their
   assert.equal(plain.state(p).weapons, undefined);
   assert.equal(plain.state(p).shots, undefined);
 
-  const r = makeRoom(t, 'ring', { weapons: true, random: seededRandom(2) });
+  const r = makeRoom(t, 'city', { weapons: true, random: seededRandom(2) });
   const a = r.join('a');
   const b = r.join('b');
   r.body(a).item = 'rocket';

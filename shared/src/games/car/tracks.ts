@@ -4,7 +4,7 @@
  * barrier. The first control point is the start line; cars drive in point order.
  * To add a map: add an entry to DEFS. tests/tracks.test.ts checks its geometry.
  */
-export type TrackId = 'ring' | 'valley' | 'serpent' | 'city' | 'glacier' | 'coast';
+export type TrackId = 'valley' | 'serpent' | 'city' | 'glacier' | 'coast';
 
 interface TrackDef {
   id: TrackId;
@@ -35,12 +35,6 @@ export interface Track extends Omit<TrackDef, 'points' | 'grip'> {
   /** length of one lap, m */
   length: number;
 }
-
-const circle = (r: number, n: number): [number, number][] =>
-  Array.from({ length: n }, (_, i) => {
-    const a = (i / n) * Math.PI * 2;
-    return [r * Math.cos(a), r * Math.sin(a)];
-  });
 
 /**
  * Streets: a polygon of corners, each corner rounded with radius about `r`.
@@ -73,15 +67,6 @@ const streets = (corners: [number, number][], r: number): [number, number][] => 
 };
 
 const DEFS: TrackDef[] = [
-  {
-    id: 'ring',
-    name: 'Кольцо',
-    about: 'Быстрый круг для разминки',
-    laps: 3,
-    halfWidth: 8,
-    runoff: 4.5,
-    points: circle(62, 16),
-  },
   {
     id: 'valley',
     name: 'Долина',
@@ -217,7 +202,7 @@ function build(def: TrackDef): Track {
 
 export const TRACKS: readonly Track[] = DEFS.map(build);
 
-export const DEFAULT_TRACK: TrackId = 'ring';
+export const DEFAULT_TRACK: TrackId = 'valley';
 
 export function isTrackId(v: unknown): v is TrackId {
   return DEFS.some((d) => d.id === v);

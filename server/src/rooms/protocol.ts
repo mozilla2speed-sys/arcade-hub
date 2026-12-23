@@ -1,4 +1,4 @@
-import type { ClientMessage, InputState } from '../../../shared/src/messages.js';
+import { isGameId, type ClientMessage, type InputState } from '../../../shared/src/messages.js';
 import { CAR_COLORS, isCarId } from '../../../shared/src/games/car/cars.js';
 import { isTrackId } from '../../../shared/src/games/car/tracks.js';
 
@@ -26,7 +26,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (quick !== undefined && typeof quick !== 'boolean') return null;
       if (bots !== undefined && typeof bots !== 'boolean') return null;
       if (weapons !== undefined && typeof weapons !== 'boolean') return null;
-      if (game !== 'car' && game !== 'hole') return null;
+      if (!isGameId(game)) return null;
       if (map !== undefined && !isTrackId(map)) return null;
       if (car !== undefined && !isCarId(car)) return null;
       if (color !== undefined && !isColorIndex(color)) return null;

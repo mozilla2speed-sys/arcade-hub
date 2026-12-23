@@ -22,8 +22,9 @@ import {
   getTrack,
   isTrackId,
 } from '../../shared/src/games/car/tracks.js';
-import type { GameId, ServerMessage } from '../../shared/src/messages.js';
+import { isGameId, type GameId, type ServerMessage } from '../../shared/src/messages.js';
 import { HoleGame } from './games/hole/HoleGame.js';
+import { SumoGame } from './games/sumo/SumoGame.js';
 import { resetHoleBoard } from './games/hole/holeHud.js';
 import { drawQr, loadLanUrls, shareOrigin } from './lan.js';
 import { loadRecords } from './records.js';
@@ -93,10 +94,9 @@ const choice: PreviewChoice = {
 let net: NetClient | null = null;
 let connecting = false;
 /** which game the menu is set to; a shared link without `game` is a race */
-let gameChoice: GameId = urlCode
-  ? params.get('game') === 'hole' ? 'hole' : 'car'
-  : load('turbo_game') === 'hole' ? 'hole' : 'car';
-let game: CarGame | HoleGame | null = null;
+const wantedGame = urlCode ? params.get('game') : load('turbo_game');
+let gameChoice: GameId = isGameId(wantedGame) ? wantedGame : 'car';
+let game: CarGame | HoleGame | SumoGame | null = null;
 let currentRoom: { code: string; map: string; game: GameId } = { code: '', map: choice.map, game: gameChoice };
 /** the map the player asked for, to tell them when the room has another one */
 let wantedMap = choice.map;
@@ -176,7 +176,9 @@ const STAT_NAMES: [keyof CarSpec['stats'], string][] = [
 
 function render() {
   document.body.dataset.theme = choice.theme;
-  for (const el of document.querySelectorAll<HTMLElement>('[data-game]')) el.hidden = el.dataset.game !== gameChoice;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-game]')) {
+    el.hidden = !el.dataset.game!.split(' ').includes(gameChoice);
+  }
   for (const button of document.querySelectorAll<HTMLElement>('[data-game-choice]')) {
     button.setAttribute('aria-checked', String(button.dataset.gameChoice === gameChoice));
   }
@@ -186,6 +188,9 @@ function render() {
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute('content', choice.theme === 'day' ? '#8fd8ff' : '#0c0824');
+
+  // there is no table for «Сумо»; the room link takes the button's place in a friends room
+  byId('recordsBtn').hidden = gameChoice === 'sumo' || !friends.hidden;
 
   const car = getCar(choice.car);
   check(byId('carList'), CARS.findIndex((c) => c.id === car.id));
@@ -226,7 +231,7 @@ function render() {
 
 for (const button of document.querySelectorAll<HTMLElement>('[data-game-choice]')) {
   button.addEventListener('click', () => {
-    gameChoice = button.dataset.gameChoice === 'hole' ? 'hole' : 'car';
+    gameChoice = button.dataset.gameChoice as GameId;
     save('turbo_game', gameChoice);
     render();
   });
@@ -248,7 +253,7 @@ function showFriends(open: boolean) {
   joinBtn.hidden = !open;
   byId('shareMenu').hidden = !open;
   // the pair of buttons has room for one: the room link while setting up a room
-  byId('recordsBtn').hidden = open;
+  byId('recordsBtn').hidden = open || gameChoice === 'sumo';
   friendsToggle.setAttribute('aria-expanded', String(open));
   friendsToggle.textContent = open ? 'Быстрая игра' : 'С друзьями';
 }
@@ -269,7 +274,15 @@ updateLayout();
 
 function showGameUI(show: boolean, which: GameId = 'car') {
   menu.hidden = show;
-  hud.hidden = !(show && which === 'car');
+  // «Сумо» is driven with the race's buttons, so it uses the race's screen
+  hud.hidden = !(show && which !== 'hole');
+  document.body.dataset.playing = show ? which : '';
+  const sumo = which === 'sumo';
+  byId('boardTitle').textContent = sumo ? 'На арене' : 'Гонщики';
+  byId('labelPlace').textContent = sumo ? 'В ИГРЕ' : 'МЕСТО';
+  byId('labelLap').textContent = sumo ? 'ПОБЕДЫ' : 'КРУГ';
+  byId('labelTime').textContent = sumo ? 'ВРЕМЯ' : 'ВРЕМЯ КРУГА';
+  byId('keysFire').textContent = sumo ? 'рывок' : 'бонус';
   byId('holeHud').hidden = !(show && which === 'hole');
   if (show) preview?.stop();
   else preview?.start();
@@ -294,7 +307,7 @@ function roomUrl(code: string, map: string, origin = location.origin, which: Gam
   const u = new URL(location.pathname, origin);
   u.searchParams.set('code', code);
   // whoever opens the link first creates the room, so the game and map travel with it
-  if (which === 'hole') u.searchParams.set('game', 'hole');
+  if (which !== 'car') u.searchParams.set('game', which);
   else u.searchParams.set('map', map);
   return u.toString();
 }
@@ -419,6 +432,16 @@ function handleMessage(msg: ServerMessage) {
       game = new HoleGame(net!, msg.playerId, msg.roomCode, msg.players, choice.theme);
       game.start();
       if (params.get('debug') === '1') (window as unknown as { turboGame?: HoleGame }).turboGame = game;
+      return;
+    }
+    if (msg.game === 'sumo') {
+      byId('popRoom').textContent = `Комната: ${msg.roomCode}`;
+      showGameUI(true, 'sumo');
+      openActions(false);
+      const sumo = new SumoGame(net!, msg.playerId, msg.roomCode, msg.players, choice.theme);
+      game = sumo;
+      sumo.start();
+      if (params.get('debug') === '1') (window as unknown as { turboGame?: SumoGame }).turboGame = sumo;
       return;
     }
     byId('popRoom').textContent =

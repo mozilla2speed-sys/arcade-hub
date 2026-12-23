@@ -262,8 +262,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--primary); o
   #holeActions button { height: 40px; padding: 0 10px; font-size: 13px; }
   #holeFx { left: auto; right: calc(10px + env(safe-area-inset-right)); transform: none; top: calc(76px + env(safe-area-inset-top)); font-size: 12px; }
 }
-.chips.two { grid-template-columns: repeat(2, 1fr); }
-#gameList .chip { min-height: 40px; font-weight: 700; }
+#gameList .chip { min-height: 40px; font-weight: 700; font-size: 14px; }
 #gameList .chip small:empty { display: none; }
 
 /* ---------- race ---------- */
@@ -338,6 +337,11 @@ body.compact #itemBtn small { display: none; }
 #actions button { height: 48px; padding: 0 18px; }
 #popRoom { display: none; }
 #mobile { display: none; }
+
+/* «Сумо» shares the race's screen: no map, no speed */
+body[data-playing='sumo'] #mapBox, body[data-playing='sumo'] #speedBox { display: none; }
+body[data-playing='sumo']:not(.compact) #itemBtn { bottom: 20px; }
+.row.out { opacity: 0.45; }
 
 /* touch screens and narrow windows */
 body.compact #board, body.compact #keys { display: none; }

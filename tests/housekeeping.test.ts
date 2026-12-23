@@ -50,7 +50,7 @@ test('stats count people in each game, not bots', (t) => {
   manager.handleMessage(players[1], JSON.stringify({ type: 'join', nick: 'b', game: 'hole', quick: true }));
   manager.handleMessage(players[2], JSON.stringify({ type: 'join', nick: 'c', game: 'hole', quick: true }));
   const stats = manager.getStats();
-  assert.deepEqual(stats.games, { car: { rooms: 1, players: 1 }, hole: { rooms: 1, players: 2 } });
+  assert.deepEqual(stats.games, { car: { rooms: 1, players: 1 }, hole: { rooms: 1, players: 2 }, sumo: { rooms: 0, players: 0 } });
 });
 
 test('lap times come from the room clock, not from the computer clock', (t) => {

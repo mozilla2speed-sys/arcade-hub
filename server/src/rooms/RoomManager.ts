@@ -10,6 +10,7 @@ import {
 } from '../../../shared/src/messages.js';
 import { CarRoom } from '../games/car/CarRoom.js';
 import { HoleRoom } from '../games/hole/HoleRoom.js';
+import { SumoRoom } from '../games/sumo/SumoRoom.js';
 import type { RecordBook } from '../records/RecordBook.js';
 import { BaseRoom, type PlayerSocket, safeSend } from './BaseRoom.js';
 import { parseClientMessage } from './protocol.js';
@@ -84,7 +85,7 @@ export class RoomManager {
     p.color = msg.color ?? 0;
     const map = msg.map ?? DEFAULT_TRACK;
 
-    const game: GameId = msg.game === 'hole' ? 'hole' : 'car';
+    const game: GameId = msg.game;
 
     let room: BaseRoom | undefined;
 
@@ -156,7 +157,9 @@ export class RoomManager {
   private createRoom(code: string, game: GameId, map: TrackId, bots: boolean, weapons: boolean): BaseRoom {
     const records = this.records;
     const room: BaseRoom =
-      game === 'hole'
+      game === 'sumo'
+        ? new SumoRoom(code, { bots })
+        : game === 'hole'
         ? new HoleRoom(code, { bots, onScore: records && ((nick, score) => records.addHole(nick, score)) })
         : new CarRoom(code, map, {
             bots,
@@ -205,7 +208,7 @@ export class RoomManager {
   }
 
   getStats() {
-    const games = { car: { rooms: 0, players: 0 }, hole: { rooms: 0, players: 0 } };
+    const games = { car: { rooms: 0, players: 0 }, hole: { rooms: 0, players: 0 }, sumo: { rooms: 0, players: 0 } };
     for (const room of this.rooms.values()) {
       games[room.game].rooms++;
       // people only: bots are not "playing now"

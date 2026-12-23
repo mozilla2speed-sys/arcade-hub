@@ -3,8 +3,12 @@ import type { CarId } from './games/car/cars.js';
 import type { TrackId } from './games/car/tracks.js';
 import type { ItemId } from './games/car/items.js';
 
-/** car: Turbo Poyga races; hole: «Чёрная дыра» */
-export type GameId = 'car' | 'hole';
+/** car: Turbo Poyga races; hole: «Чёрная дыра»; sumo: «Сумо», cars on an arena */
+export type GameId = 'car' | 'hole' | 'sumo';
+
+export function isGameId(v: unknown): v is GameId {
+  return v === 'car' || v === 'hole' || v === 'sumo';
+}
 
 export type RacePhase = 'lobby' | 'countdown' | 'racing' | 'finished';
 
@@ -107,6 +111,19 @@ export type ServerMessage =
       ack: number;
     }
   | { type: 'hole_result'; results: HoleResultRow[] }
+  | {
+      type: 'sumo_state';
+      tick: number;
+      phase: SumoPhase;
+      countdown?: number;
+      /** seconds of the fight left; until the next round when finished */
+      timeLeft: number;
+      /** seconds since the fight began: gives the arena's size, see arenaRadius() */
+      fightTime: number;
+      cars: SumoCarView[];
+      ack: number;
+    }
+  | { type: 'sumo_result'; results: SumoResultRow[] }
   /** something to show or hear once: an explosion, a saved hit */
   | { type: 'fx'; kind: 'boom' | 'shield'; x: number; z: number; target?: string };
 
@@ -136,6 +153,35 @@ export interface HoleRecord {
 
 /** Players who keep the default nick are not put in the shared table. */
 export const DEFAULT_NICK = 'Гонщик';
+
+export type SumoPhase = 'lobby' | 'countdown' | 'fight' | 'finished';
+
+export interface SumoCarView {
+  id: string;
+  nick: string;
+  car: CarId;
+  color: number;
+  x: number;
+  z: number;
+  heading: number;
+  vx: number;
+  vz: number;
+  cooldown: number;
+  dashing?: number;
+  /** fell off this round, or joined in the middle of it */
+  out?: boolean;
+  /** rounds won in this room */
+  wins: number;
+  bot?: boolean;
+}
+
+export interface SumoResultRow {
+  id: string;
+  nick: string;
+  place: number;
+  wins: number;
+  bot?: boolean;
+}
 
 export type HolePhase = 'lobby' | 'countdown' | 'playing' | 'finished';
 

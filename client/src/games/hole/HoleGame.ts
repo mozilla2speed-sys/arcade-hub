@@ -10,6 +10,7 @@ import { TICK_SEC, type PendingInput } from '../../../../shared/src/games/car/pr
 import { createHole, stepHole, type HoleBody } from '../../../../shared/src/games/hole/rules.js';
 import type { Theme } from '../../theme.js';
 import { disposeTree, getRenderer } from '../../render/renderer.js';
+import { makeLabel } from '../../render/label.js';
 import { RemoteMotion, ServerClock } from '../car/remoteMotion.js';
 import { sfx } from '../car/sound.js';
 import { hideResults, setText, showOverlay } from '../car/hud.js';
@@ -310,23 +311,4 @@ export class HoleGame {
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
   };
-}
-
-function makeLabel(text: string) {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 64;
-  const g = c.getContext('2d')!;
-  g.font = '700 30px Rubik, system-ui, sans-serif';
-  g.textAlign = 'center';
-  g.lineWidth = 6;
-  g.strokeStyle = 'rgba(0,0,0,.6)';
-  g.strokeText(text, 128, 44);
-  g.fillStyle = '#fff';
-  g.fillText(text, 128, 44);
-  const texture = new THREE.CanvasTexture(c);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, fog: false }));
-  s.renderOrder = 5;
-  return s;
 }

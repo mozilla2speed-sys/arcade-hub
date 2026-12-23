@@ -35,9 +35,10 @@
           </div>
           <button id="lanQrBtn" class="btn" type="button">QR-код</button>
         </div>
-        <div id="gameList" class="chips two" role="radiogroup" aria-label="Игра">
+        <div id="gameList" class="chips three" role="radiogroup" aria-label="Игра">
           <button type="button" class="chip" role="radio" data-game-choice="car">Гонки<small data-online="car"></small></button>
           <button type="button" class="chip" role="radio" data-game-choice="hole">Чёрная дыра<small data-online="hole"></small></button>
+          <button type="button" class="chip" role="radio" data-game-choice="sumo">Сумо<small data-online="sumo"></small></button>
         </div>
         <input id="nick" class="field" maxlength="14" placeholder="Ваш ник" aria-label="Ваш ник" autocomplete="off">
 
@@ -57,7 +58,13 @@
           <p class="hint" id="holeRecord" hidden></p>
         </section>
 
-        <section data-game="car">
+        <section data-game="sumo">
+          <h2>Сумо</h2>
+          <p class="hint">Вытолкните соперников с круглой арены. Она сжимается, побеждает последний оставшийся. Внедорожник тяжелее и толкает сильнее, спорткар самый быстрый.</p>
+          <p class="hint">Кнопка «Рывок» (E или Shift) — резкий бросок вперёд. Не промахнитесь у края!</p>
+        </section>
+
+        <section data-game="car sumo">
           <h2>Машина</h2>
           <div id="carList" class="chips four" role="radiogroup" aria-label="Тип машины"></div>
           <p class="hint" id="carAbout"></p>
@@ -89,16 +96,16 @@
 
   <div id="hud" hidden>
     <aside id="board" class="box">
-      <strong>Гонщики</strong>
+      <strong id="boardTitle">Гонщики</strong>
       <small id="roomName"></small>
       <div id="boardList"></div>
     </aside>
 
     <div id="topbar">
       <div class="box stats">
-        <div class="stat"><span>МЕСТО</span><b id="hudPlace">—</b></div>
-        <div class="stat"><span>КРУГ</span><b id="hudLap">—</b></div>
-        <div class="stat time"><span>ВРЕМЯ КРУГА</span><b id="hudTime">00:00.0</b></div>
+        <div class="stat"><span id="labelPlace">МЕСТО</span><b id="hudPlace">—</b></div>
+        <div class="stat"><span id="labelLap">КРУГ</span><b id="hudLap">—</b></div>
+        <div class="stat time"><span id="labelTime">ВРЕМЯ КРУГА</span><b id="hudTime">00:00.0</b></div>
       </div>
       <small id="hudBest"></small>
       <div id="banner" class="box" role="status"></div>
@@ -116,7 +123,7 @@
     </button>
 
     <div id="keys" class="box">
-      <b>W / ↑</b> газ &nbsp; <b>S / ↓</b> тормоз и назад &nbsp; <b>A D / ← →</b> руль &nbsp; <b>Пробел</b> ручник &nbsp; <b>E / Shift</b> бонус
+      <b>W / ↑</b> газ &nbsp; <b>S / ↓</b> тормоз и назад &nbsp; <b>A D / ← →</b> руль &nbsp; <b>Пробел</b> ручник &nbsp; <b>E / Shift</b> <span id="keysFire">бонус</span>
     </div>
 
     <button id="menuBtn" class="box" type="button" aria-label="Меню" aria-expanded="false" aria-controls="actions">

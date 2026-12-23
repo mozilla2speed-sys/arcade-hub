@@ -4,6 +4,7 @@
  * biggest score after ROUND_SEC wins.
  */
 import type {
+  HoleBonusView,
   HolePhase,
   HoleResultRow,
   HoleView,
@@ -12,7 +13,10 @@ import type {
 import { DEFAULT_TRACK, type TrackId } from '../../../../shared/src/games/car/tracks.js';
 import { CITY_HALF, KINDS, buildCity, type CityObject } from '../../../../shared/src/games/hole/city.js';
 import {
+  BONUS_PICKUP,
   HOLE_POINTS,
+  MAGNET_REACH,
+  applyBonus,
   RESPAWN_SEC,
   ROUND_SEC,
   START_RADIUS,
@@ -30,6 +34,10 @@ import { HoleBot } from './holeBots.js';
 const LOBBY_SEC = 4;
 const COUNTDOWN_SEC = 3;
 const RESULT_SEC = 10;
+/** bonuses lying in the city at once */
+export const BONUS_COUNT = 6;
+/** a taken bonus is replaced somewhere else after this long, s */
+const BONUS_RESPAWN_SEC = 5;
 
 interface Player {
   id: string;
@@ -66,6 +74,10 @@ export class HoleRoom extends BaseRoom {
   /** per player: how much of eatLog they have; missing = needs the full list */
   private sent = new Map<string, number>();
   private botSerial = 0;
+  private bonuses: HoleBonusView[] = [];
+  /** seconds until each missing bonus is placed again */
+  private bonusTimers: number[] = [];
+  private bonusSerial = 0;
 
   constructor(code: string, options: HoleRoomOptions = {}) {
     super(code, 'hole');
@@ -140,6 +152,35 @@ export class HoleRoom extends BaseRoom {
     this.eaten = new Uint8Array(this.objects.length);
     this.eatLog = [];
     this.sent.clear();
+    this.bonuses = [];
+    this.bonusTimers = [];
+    for (let i = 0; i < BONUS_COUNT; i++) this.placeBonus();
+  }
+
+  /** A bonus at a random spot, not right under a hole. */
+  private placeBonus() {
+    for (let tries = 0; tries < 10; tries++) {
+      const x = (this.random() * 2 - 1) * (CITY_HALF - 10);
+      const z = (this.random() * 2 - 1) * (CITY_HALF - 10);
+      if ([...this.holes.values()].some((h) => Math.hypot(h.body.x - x, h.body.z - z) < h.body.r + 15)) continue;
+      this.bonuses.push({ id: ++this.bonusSerial, kind: this.random() < 0.5 ? 'magnet' : 'speed', x: +x.toFixed(1), z: +z.toFixed(1) });
+      return;
+    }
+    this.bonusTimers.push(1); // crowded: try again in a second
+  }
+
+  private updateBonuses(dt: number, alive: Player[]) {
+    this.bonusTimers = this.bonusTimers.map((t) => t - dt);
+    const due = this.bonusTimers.filter((t) => t <= 0).length;
+    this.bonusTimers = this.bonusTimers.filter((t) => t > 0);
+    for (let i = 0; i < due; i++) this.placeBonus();
+    this.bonuses = this.bonuses.filter((b) => {
+      const taker = alive.find((h) => Math.hypot(h.body.x - b.x, h.body.z - b.z) <= h.body.r + BONUS_PICKUP);
+      if (!taker) return true;
+      applyBonus(taker.body, b.kind);
+      this.bonusTimers.push(BONUS_RESPAWN_SEC);
+      return false;
+    });
   }
 
   onTick(dt: number): void {
@@ -184,15 +225,17 @@ export class HoleRoom extends BaseRoom {
       }
       if (h.bot) {
         const others = alive.filter((o) => o !== h).map((o) => o.body);
-        stepHole(h.body, h.bot.drive(h.body, others, this.objects, this.eaten), dt);
+        stepHole(h.body, h.bot.drive(h.body, others, this.objects, this.eaten, this.bonuses), dt);
       } else {
         for (const keys of h.socket!.inputs.next()) stepHole(h.body, keys, dt);
       }
     }
 
+    this.updateBonuses(dt, alive);
+
     // swallow city objects
     for (const h of alive) {
-      const reach = h.body.r + 1;
+      const reach = h.body.r + (h.body.magnet > 0 ? MAGNET_REACH : 0) + 1;
       for (let i = 0; i < this.objects.length; i++) {
         if (this.eaten[i]) continue;
         const obj = this.objects[i];
@@ -267,6 +310,8 @@ export class HoleRoom extends BaseRoom {
         score: h.score,
         ...(h.dead > 0 ? { dead: true } : {}),
         ...(h.bot ? { bot: true } : {}),
+        ...(b.boost > 0 ? { boost: +b.boost.toFixed(2) } : {}),
+        ...(b.magnet > 0 ? { magnet: +b.magnet.toFixed(2) } : {}),
       });
     }
     const had = this.sent.get(p.id);
@@ -285,6 +330,7 @@ export class HoleRoom extends BaseRoom {
       timeLeft,
       seed: this.seed,
       holes,
+      bonuses: this.bonuses,
       ...(had === undefined ? { eatenAll: [...this.eatLog] } : had < this.eatLog.length ? { eaten: this.eatLog.slice(had) } : {}),
       ack: p.inputs.ack,
     };

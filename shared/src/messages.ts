@@ -98,6 +98,8 @@ export type ServerMessage =
       /** the city of this round: buildCity(seed) */
       seed: number;
       holes: HoleView[];
+      /** bonuses lying in the city */
+      bonuses?: HoleBonusView[];
       /** objects swallowed since the last state sent to this player */
       eaten?: number[];
       /** every object swallowed so far: sent once, after joining or with a new city */
@@ -123,6 +125,16 @@ export interface HoleView {
   /** swallowed: back in a moment */
   dead?: boolean;
   bot?: boolean;
+  /** seconds of bonuses left, present when above zero */
+  boost?: number;
+  magnet?: number;
+}
+
+export interface HoleBonusView {
+  id: number;
+  kind: 'magnet' | 'speed';
+  x: number;
+  z: number;
 }
 
 export interface HoleResultRow {

@@ -2,7 +2,7 @@
  * Computer players for «Чёрная дыра»: run from bigger holes, hunt smaller ones,
  * otherwise go for the best food nearby.
  */
-import type { InputState } from '../../../../shared/src/messages.js';
+import type { HoleBonusView, InputState } from '../../../../shared/src/messages.js';
 import { KINDS, type CityObject } from '../../../../shared/src/games/hole/city.js';
 import { EAT_HOLE_RATIO, type HoleBody } from '../../../../shared/src/games/hole/rules.js';
 import { TICK_SEC } from '../../../../shared/src/games/car/prediction.js';
@@ -19,17 +19,23 @@ export class HoleBot {
     this.skill = rand();
   }
 
-  drive(me: HoleBody, others: HoleBody[], objects: CityObject[], eaten: Uint8Array): InputState {
+  drive(me: HoleBody, others: HoleBody[], objects: CityObject[], eaten: Uint8Array, bonuses: HoleBonusView[] = []): InputState {
     this.think -= TICK_SEC;
     if (this.think <= 0) {
       // slower thinkers react later
       this.think = THINK_SEC * (1.6 - this.skill) * (0.7 + this.rand() * 0.6);
-      this.dir = this.decide(me, others, objects, eaten);
+      this.dir = this.decide(me, others, objects, eaten, bonuses);
     }
     return { up: false, down: false, left: false, right: false, brake: false, sx: this.dir[0], sy: this.dir[1] };
   }
 
-  private decide(me: HoleBody, others: HoleBody[], objects: CityObject[], eaten: Uint8Array): [number, number] {
+  private decide(
+    me: HoleBody,
+    others: HoleBody[],
+    objects: CityObject[],
+    eaten: Uint8Array,
+    bonuses: HoleBonusView[],
+  ): [number, number] {
     // 1. danger: a hole that could swallow this one, close by
     let fleeX = 0;
     let fleeZ = 0;
@@ -53,6 +59,17 @@ export class HoleBot {
       if (value > bestValue) {
         bestValue = value;
         best = [o.x - me.x, o.z - me.z];
+      }
+    }
+
+    // a bonus close by is worth a detour
+    for (const b of bonuses) {
+      const d = Math.hypot(b.x - me.x, b.z - me.z);
+      if (d > 35) continue;
+      const value = (12 + me.r * 3) / (d + 3);
+      if (value > bestValue) {
+        bestValue = value;
+        best = [b.x - me.x, b.z - me.z];
       }
     }
 

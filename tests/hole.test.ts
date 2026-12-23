@@ -193,3 +193,43 @@ test('protocol: the stick is two numbers from -1 to 1', () => {
   const bad = parseClientMessage('{"type":"input","seq":1,"keys":{"sx":5,"sy":"x"}}');
   assert.ok(bad?.type === 'input' && bad.keys.sx === undefined && bad.keys.sy === undefined);
 });
+
+test('bonuses: speed makes the hole faster for a while, a magnet reaches further', async () => {
+  const { applyBonus, MAGNET_REACH } = await import('../shared/src/games/hole/rules.js');
+  const plain = createHole();
+  const fast = createHole();
+  applyBonus(fast, 'speed');
+  for (let i = 0; i < 20; i++) {
+    stepHole(plain, keys({ sx: 1, sy: 0 }), DT);
+    stepHole(fast, keys({ sx: 1, sy: 0 }), DT);
+  }
+  assert.ok(fast.x > plain.x * 1.3, `${fast.x} vs ${plain.x}`);
+  for (let i = 0; i < 100; i++) stepHole(fast, keys(), DT);
+  assert.equal(fast.boost, 0, 'it runs out');
+
+  const h = createHole();
+  const person = { kind: 'person' as const, x: h.r + MAGNET_REACH - 1, z: 0, turn: 0, tint: 0 };
+  assert.ok(!canSwallow(h, person));
+  applyBonus(h, 'magnet');
+  assert.ok(canSwallow(h, person));
+  const car = { kind: 'car' as const, x: 3, z: 0, turn: 0, tint: 0 };
+  assert.ok(!canSwallow(h, car), 'a magnet does not make big things fit');
+});
+
+test('bonuses lie in the city, a hole that drives over one takes it, a new one appears later', (t) => {
+  const r = makeHoleRoom(t);
+  const a = r.join('a');
+  r.until('playing', a);
+  const bonuses = r.state(a).bonuses!;
+  assert.equal(bonuses.length, 6);
+  const b = bonuses[0];
+  const hole = (r.room as any).holes.get('a').body;
+  Object.assign(hole, { x: b.x, z: b.z });
+  r.room.onTick(DT);
+  const me = r.state(a).holes.find((h) => h.id === 'a')!;
+  assert.ok(b.kind === 'magnet' ? me.magnet! > 0 : me.boost! > 0);
+  assert.equal(r.state(a).bonuses!.length, 5);
+  Object.assign(hole, { x: 0, z: 0 });
+  for (let i = 0; i < 6 / DT; i++) r.room.onTick(DT);
+  assert.equal(r.state(a).bonuses!.length, 6);
+});

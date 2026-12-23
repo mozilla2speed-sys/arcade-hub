@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import type { NetClient } from '../../net.js';
-import type { HoleView, InputState, PlayerInfo, ServerMessage, HolePhase } from '../../../../shared/src/messages.js';
+import type { HoleBonusView, HoleView, InputState, PlayerInfo, ServerMessage, HolePhase } from '../../../../shared/src/messages.js';
 import { CAR_COLORS } from '../../../../shared/src/games/car/cars.js';
 import { TICK_SEC, type PendingInput } from '../../../../shared/src/games/car/prediction.js';
 import { createHole, stepHole, type HoleBody } from '../../../../shared/src/games/hole/rules.js';
@@ -18,11 +18,14 @@ import { bindHoleControls } from './holeControls.js';
 import { showHoleResults, updateHoleBoard } from './holeHud.js';
 import { buildHole, discGeometry, holeMaterial, rimGeometry } from './holeMesh.js';
 import { recordHoleScore } from '../../records.js';
+import { attachBonusRings, createBonusView } from './bonusView.js';
 
 interface HoleSprite {
   group: THREE.Group;
   rim: THREE.Mesh;
   setRadius(r: number): void;
+  rings: ReturnType<typeof attachBonusRings>;
+  fx: { boost: number; magnet: number };
   label: THREE.Sprite;
   motion: RemoteMotion;
   r: number;
@@ -36,6 +39,9 @@ export class HoleGame {
   private camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 1200);
   private renderer = getRenderer();
   private city: ReturnType<typeof createCityView>;
+  private bonuses: ReturnType<typeof createBonusView>;
+  /** the latest bonuses on the map (also read by browser tests with ?debug=1) */
+  bonusList: HoleBonusView[] = [];
   private holes = new Map<string, HoleSprite>();
   private discGeo = discGeometry();
   private rimGeo = rimGeometry();
@@ -70,6 +76,7 @@ export class HoleGame {
     theme: Theme,
   ) {
     this.city = createCityView(this.scene, theme);
+    this.bonuses = createBonusView(this.scene);
     this.scene.background = this.city.background;
     this.scene.fog = new THREE.Fog(this.city.background, 160, 420);
     for (const p of players) this.spawn({ id: p.id, nick: p.nick, color: p.color, x: 0, z: 0, vx: 0, vz: 0, r: 1.6, score: 0 });
@@ -97,6 +104,8 @@ export class HoleGame {
       this.remove(msg.playerId);
     } else if (msg.type === 'hole_state') {
       this.city.setCity(msg.seed);
+      this.bonusList = msg.bonuses ?? [];
+      this.bonuses.state(this.bonusList);
       if (msg.eatenAll) this.city.hide(msg.eatenAll);
       this.updatePhase(msg.phase, msg.countdown);
       this.serverClock.observe(msg.tick, performance.now());
@@ -104,6 +113,8 @@ export class HoleGame {
         if (h.id === this.myId) this.applyOwn(h, msg.ack);
         const sprite = this.holes.get(h.id) ?? this.spawn(h);
         sprite.view = h;
+        // between states the timers run down here
+        sprite.fx = { boost: h.boost ?? 0, magnet: h.magnet ?? 0 };
         sprite.motion.push(msg.tick, { x: h.x, z: h.z, heading: Math.atan2(h.vx, h.vz), v: Math.hypot(h.vx, h.vz), steer: 0 });
       }
       // bots and players who left disappear from the list
@@ -169,7 +180,9 @@ export class HoleGame {
 
   private applyOwn(h: HoleView, ack: number) {
     const before = { x: this.pred.x, z: this.pred.z };
-    Object.assign(this.pred, { x: h.x, z: h.z, vx: h.vx, vz: h.vz, r: h.r });
+    const before2 = { boost: this.pred.boost, magnet: this.pred.magnet };
+    Object.assign(this.pred, { x: h.x, z: h.z, vx: h.vx, vz: h.vz, r: h.r, boost: h.boost ?? 0, magnet: h.magnet ?? 0 });
+    if (this.pred.boost > before2.boost + 0.5 || this.pred.magnet > before2.magnet + 0.5) sfx.pickup();
     this.pending = this.pending.filter((p) => p.seq > ack);
     const wasDead = this.dead;
     this.dead = h.dead === true;
@@ -206,11 +219,15 @@ export class HoleGame {
 
   private spawn(h: HoleView): HoleSprite {
     const { group, rim, setRadius } = buildHole(paint(h.color), this.discGeo, this.rimGeo, this.discMat);
+    const rings = attachBonusRings(group);
     const label = makeLabel(h.nick);
     group.add(label);
     group.position.set(h.x, 0, h.z);
     this.scene.add(group);
-    const sprite: HoleSprite = { group, rim, setRadius, label, motion: new RemoteMotion(), r: h.r, view: h };
+    const sprite: HoleSprite = {
+      group, rim, setRadius, rings, label, motion: new RemoteMotion(), r: h.r, view: h,
+      fx: { boost: h.boost ?? 0, magnet: h.magnet ?? 0 },
+    };
     this.holes.set(h.id, sprite);
     return sprite;
   }
@@ -258,11 +275,23 @@ export class HoleGame {
       }
       h.group.visible = !h.view.dead && (mine ? this.placed : !h.motion.empty);
       h.setRadius(h.r);
+      const fx = mine ? this.pred : h.fx;
+      if (!mine) {
+        h.fx.boost = Math.max(0, h.fx.boost - dt);
+        h.fx.magnet = Math.max(0, h.fx.magnet - dt);
+      }
+      h.rings(h.r, fx.magnet, fx.boost, dt);
       h.label.position.set(0, 1.5 + h.r * 0.3, -h.r - 0.8);
       h.label.scale.set(4 + h.r * 0.4, 1 + h.r * 0.1, 1);
     }
 
     this.city.frame(dt);
+    this.bonuses.frame(dt);
+    const fx = [
+      this.pred.magnet > 0 ? `Магнит ${Math.ceil(this.pred.magnet)} с` : '',
+      this.pred.boost > 0 ? `Ускорение ${Math.ceil(this.pred.boost)} с` : '',
+    ].filter(Boolean).join(' · ');
+    setText('holeFx', fx);
     this.followCamera(dt);
     this.renderer.render(this.scene, this.camera);
     setText('holeScore', String(this.myScore));

@@ -110,6 +110,33 @@ export type ServerMessage =
   /** something to show or hear once: an explosion, a saved hit */
   | { type: 'fx'; kind: 'boom' | 'shield'; x: number; z: number; target?: string };
 
+/** GET /api/records: the best results of everybody, measured by the server */
+export interface Leaderboard {
+  /** best laps per track, fastest first */
+  laps: Partial<Record<TrackId, LapRecord[]>>;
+  /** best round scores in «Чёрная дыра», highest first */
+  hole: HoleRecord[];
+  /** true: kept in a database; false: only until the server restarts */
+  stored: boolean;
+}
+
+export interface LapRecord {
+  nick: string;
+  seconds: number;
+  car: CarId;
+  /** when it was set, ms since 1970 */
+  at: number;
+}
+
+export interface HoleRecord {
+  nick: string;
+  score: number;
+  at: number;
+}
+
+/** Players who keep the default nick are not put in the shared table. */
+export const DEFAULT_NICK = 'Гонщик';
+
 export type HolePhase = 'lobby' | 'countdown' | 'playing' | 'finished';
 
 export interface HoleView {

@@ -77,8 +77,9 @@
         <button id="quick" class="btn primary play" type="button">ИГРАТЬ</button>
         <button id="joinCode" class="btn primary play" type="button" hidden>ВОЙТИ</button>
         <div class="pair">
-          <button id="friendsToggle" class="btn" type="button" aria-expanded="false" aria-controls="friends">Играть с друзьями</button>
+          <button id="friendsToggle" class="btn" type="button" aria-expanded="false" aria-controls="friends">С друзьями</button>
           <button id="shareMenu" class="btn" type="button" hidden>Ссылка</button>
+          <button id="recordsBtn" class="btn" type="button">Рекорды</button>
         </div>
         <button id="installBtn" class="btn" type="button" hidden>Установить приложение</button>
         <div id="status" role="status"></div>
@@ -181,7 +182,18 @@
     </div>
   </div>
 
-  <div id="qrDialog" role="dialog" aria-modal="true" aria-labelledby="qrTitle" hidden>
+  <div id="recordsDialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="recordsTitle" hidden>
+    <div class="box">
+      <h2 id="recordsTitle">Рекорды</h2>
+      <div id="recordsTabs" class="chips three" role="radiogroup" aria-label="Трасса"></div>
+      <ol id="recordsList"></ol>
+      <p class="hint" id="recordsHint" hidden>Впишите свой ник в меню: без него результат не попадёт в таблицу.</p>
+      <p class="hint" id="recordsNote"></p>
+      <button id="recordsClose" class="btn primary" type="button">Закрыть</button>
+    </div>
+  </div>
+
+  <div id="qrDialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="qrTitle" hidden>
     <div class="box">
       <h2 id="qrTitle">Наведите камеру телефона</h2>
       <canvas id="qrCanvas" role="img" aria-label="QR-код адреса игры"></canvas>

@@ -27,6 +27,7 @@ import { HoleGame } from './games/hole/HoleGame.js';
 import { resetHoleBoard } from './games/hole/holeHud.js';
 import { drawQr, loadLanUrls, shareOrigin } from './lan.js';
 import { loadRecords } from './records.js';
+import { bindLeaderboard, openLeaderboard } from './leaderboard.js';
 import { formatTime } from './games/car/hud.js';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -246,8 +247,10 @@ function showFriends(open: boolean) {
   byId('quickHint').hidden = open;
   joinBtn.hidden = !open;
   byId('shareMenu').hidden = !open;
+  // the pair of buttons has room for one: the room link while setting up a room
+  byId('recordsBtn').hidden = open;
   friendsToggle.setAttribute('aria-expanded', String(open));
-  friendsToggle.textContent = open ? 'Быстрая игра' : 'Играть с друзьями';
+  friendsToggle.textContent = open ? 'Быстрая игра' : 'С друзьями';
 }
 friendsToggle.addEventListener('click', () => {
   showFriends(friends.hidden === true);
@@ -515,6 +518,12 @@ loadLanUrls().then((urls) => {
   if (urls.length === 0) return;
   byId('lanUrl').textContent = shareOrigin(urls).replace(/^https?:\/\//, '');
   byId('lanBox').hidden = false;
+});
+
+// ---- the shared table of records ----
+bindLeaderboard();
+byId('recordsBtn').addEventListener('click', () => {
+  void openLeaderboard(gameChoice, choice.map, nickInput.value);
 });
 
 // ---- how many people are playing each game right now ----

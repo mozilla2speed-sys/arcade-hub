@@ -56,6 +56,8 @@ interface Player {
 export interface HoleRoomOptions {
   bots?: boolean;
   random?: Random;
+  /** a person's score at the end of a round, for the shared records */
+  onScore?: (nick: string, score: number) => void;
 }
 
 export class HoleRoom extends BaseRoom {
@@ -63,6 +65,7 @@ export class HoleRoom extends BaseRoom {
   readonly map: TrackId = DEFAULT_TRACK;
   readonly bots: boolean;
   private readonly random: Random;
+  private readonly onScore: HoleRoomOptions['onScore'];
   private holes = new Map<string, Player>();
   private phase: HolePhase = 'lobby';
   private phaseTimer = 0;
@@ -83,6 +86,7 @@ export class HoleRoom extends BaseRoom {
     super(code, 'hole');
     this.bots = options.bots ?? false;
     this.random = options.random ?? Math.random;
+    this.onScore = options.onScore;
     this.newCity();
   }
 
@@ -279,6 +283,7 @@ export class HoleRoom extends BaseRoom {
         ...(h.bot ? { bot: true } : {}),
       }));
     this.broadcast({ type: 'hole_result', results });
+    for (const h of this.holes.values()) if (!h.bot && h.score > 0) this.onScore?.(h.nick, h.score);
   }
 
   private newRound() {

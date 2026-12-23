@@ -45,6 +45,8 @@ export interface CarRoomOptions {
   weapons?: boolean;
   /** random numbers for the bots and boxes; tests pass a seeded one */
   random?: Random;
+  /** a person's best lap of a race, for the shared records */
+  onLap?: (track: TrackId, nick: string, car: CarId, seconds: number) => void;
 }
 
 const byProgress = (a: Racer, b: Racer) => b.body.progress - a.body.progress;
@@ -59,6 +61,7 @@ export class CarRoom extends BaseRoom {
   private readonly random: Random;
   /** null: a clean race without power-ups */
   private readonly arsenal: Arsenal | null;
+  private readonly onLap: CarRoomOptions['onLap'];
   private botSerial = 0;
   private phase: RacePhase = 'lobby';
   private countdown = 0;
@@ -85,6 +88,7 @@ export class CarRoom extends BaseRoom {
     this.bots = options.bots ?? false;
     this.random = options.random ?? Math.random;
     this.arsenal = options.weapons ? new Arsenal(this.track, this.random) : null;
+    this.onLap = options.onLap;
   }
 
   get startsSoon(): boolean {
@@ -291,6 +295,9 @@ export class CarRoom extends BaseRoom {
       .sort((a, b) => a.place - b.place);
 
     this.broadcast({ type: 'race_result', results: this.results });
+    for (const cp of this.cars.values()) {
+      if (cp.socket && !cp.waiting && cp.body.best > 0) this.onLap?.(this.map, cp.nick, cp.car, +cp.body.best.toFixed(2));
+    }
   }
 
   private resetToLobby() {

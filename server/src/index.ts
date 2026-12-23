@@ -8,6 +8,7 @@ import { MAX_MESSAGE_BYTES } from './rooms/protocol.js';
 import { RateLimiter } from './rooms/RateLimiter.js';
 import { ConnectionLimit, clientKey, maxPerIp } from './rooms/ConnectionLimit.js';
 import { lanUrls, terminalQr } from './lan.js';
+import { RecordBook } from './records/RecordBook.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -22,7 +23,12 @@ let warnedUnknownClient = false;
 
 // in LAN mode the console is for people: keep it quiet apart from problems
 const app = Fastify({ logger: lanMode ? { level: 'warn' } : true });
-const rooms = new RoomManager();
+const records = new RecordBook((msg, err) => app.log.warn({ err }, msg));
+if (await records.connect(process.env.DATABASE_URL, process.env.DATABASE_SSL)) {
+  app.log.info('records are kept in the database');
+}
+app.addHook('onClose', async () => records.close());
+const rooms = new RoomManager(records);
 
 await app.register(websocket, { options: { maxPayload: MAX_MESSAGE_BYTES } });
 
@@ -54,6 +60,12 @@ app.get('/health', async () => {
 });
 
 app.get('/api/stats', async () => rooms.getStats());
+
+// The shared table of records: results the server itself measured
+app.get('/api/records', async (_req, reply) => {
+  reply.header('Cache-Control', 'public, max-age=10');
+  return records.snapshot();
+});
 
 // Addresses of this computer in its local network, so the menu can show friends
 // where to connect. A hosted server has nothing useful to show.

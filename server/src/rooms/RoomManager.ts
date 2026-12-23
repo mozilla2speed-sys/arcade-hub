@@ -10,6 +10,7 @@ import {
 } from '../../../shared/src/messages.js';
 import { CarRoom } from '../games/car/CarRoom.js';
 import { HoleRoom } from '../games/hole/HoleRoom.js';
+import type { RecordBook } from '../records/RecordBook.js';
 import { BaseRoom, type PlayerSocket, safeSend } from './BaseRoom.js';
 import { parseClientMessage } from './protocol.js';
 import { InputQueue } from './InputQueue.js';
@@ -30,6 +31,9 @@ export const AFK_TIMEOUT_MS = 120_000;
 export class RoomManager {
   private rooms = new Map<string, BaseRoom>();
   private players = new Map<string, PlayerSocket>();
+
+  /** `records`: where people's results go; without it nothing is recorded */
+  constructor(private readonly records?: RecordBook) {}
 
   createPlayer(ws: WebSocket): PlayerSocket {
     const id = randomBytes(8).toString('hex');
@@ -150,8 +154,15 @@ export class RoomManager {
   }
 
   private createRoom(code: string, game: GameId, map: TrackId, bots: boolean, weapons: boolean): BaseRoom {
+    const records = this.records;
     const room: BaseRoom =
-      game === 'hole' ? new HoleRoom(code, { bots }) : new CarRoom(code, map, { bots, weapons });
+      game === 'hole'
+        ? new HoleRoom(code, { bots, onScore: records && ((nick, score) => records.addHole(nick, score)) })
+        : new CarRoom(code, map, {
+            bots,
+            weapons,
+            onLap: records && ((track, nick, car, seconds) => records.addLap(track, nick, car, seconds)),
+          });
     this.rooms.set(code, room);
     return room;
   }

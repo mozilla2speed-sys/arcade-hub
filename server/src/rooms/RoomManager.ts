@@ -19,6 +19,14 @@ import { DEFAULT_TRACK, type TrackId } from '../../../shared/src/games/car/track
 export type { PlayerSocket };
 export { BaseRoom, safeSend };
 
+/** A connection that has not joined a game by then is closed, ms. */
+export const JOIN_TIMEOUT_MS = 30_000;
+/**
+ * A player in a game sends input 20 times a second; this long a silence is a
+ * hidden tab or a frozen phone, and the place is better given to somebody else, ms.
+ */
+export const AFK_TIMEOUT_MS = 120_000;
+
 export class RoomManager {
   private rooms = new Map<string, BaseRoom>();
   private players = new Map<string, PlayerSocket>();
@@ -33,6 +41,7 @@ export class RoomManager {
       color: 0,
       room: null,
       inputs: new InputQueue(),
+      lastSeen: Date.now(),
     };
     this.players.set(id, p);
     return p;
@@ -40,6 +49,7 @@ export class RoomManager {
 
   handleMessage(p: PlayerSocket, raw: string) {
     const msg = parseClientMessage(raw);
+    if (msg) p.lastSeen = Date.now();
     if (!msg) {
       safeSend(p.ws, { type: 'error', message: 'bad message' });
       return;
@@ -161,10 +171,39 @@ export class RoomManager {
     this.players.delete(p.id);
   }
 
+  /**
+   * Close connections nobody uses: never joined a game, or silent in one for long.
+   * Returns how many were closed. Called every few seconds by the server.
+   */
+  closeIdle(now = Date.now()): number {
+    let closed = 0;
+    for (const p of this.players.values()) {
+      const since = now - (p.lastSeen ?? now);
+      const limit = p.room ? AFK_TIMEOUT_MS : JOIN_TIMEOUT_MS;
+      if (since < limit) continue;
+      safeSend(p.ws, {
+        type: 'error',
+        message: p.room ? 'Вы долго не играли, и соединение закрыто. Нажмите «Играть», чтобы вернуться.' : 'Соединение закрыто: игра не началась.',
+      });
+      // the close event then removes the player as usual
+      p.ws.close(4000, 'idle');
+      p.lastSeen = Infinity; // do not report it twice before the close arrives
+      closed++;
+    }
+    return closed;
+  }
+
   getStats() {
+    const games = { car: { rooms: 0, players: 0 }, hole: { rooms: 0, players: 0 } };
+    for (const room of this.rooms.values()) {
+      games[room.game].rooms++;
+      // people only: bots are not "playing now"
+      games[room.game].players += room.players.size;
+    }
     return {
       rooms: this.rooms.size,
       players: this.players.size,
+      games,
     };
   }
 }

@@ -246,6 +246,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--primary); o
 }
 .chips.two { grid-template-columns: repeat(2, 1fr); }
 #gameList .chip { min-height: 40px; font-weight: 700; }
+#gameList .chip small:empty { display: none; }
 
 /* ---------- race ---------- */
 #hud { position: absolute; inset: 0; z-index: 5; pointer-events: none; }

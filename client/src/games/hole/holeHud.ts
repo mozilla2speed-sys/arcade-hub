@@ -43,10 +43,14 @@ export function resetHoleBoard() {
   byId('holeBoardList').replaceChildren();
 }
 
-export function showHoleResults(rows: HoleResultRow[], myId: string) {
+export function showHoleResults(rows: HoleResultRow[], myId: string, note = '') {
   const mine = rows.find((r) => r.id === myId);
   setText('resultsTitle', 'РАУНД ОКОНЧЕН');
-  setText('resultsSummary', mine ? `Вы заняли ${mine.place}-е место · ${mine.score} очков` : 'Вы сыграете в следующем раунде');
+  setText(
+    'resultsSummary',
+    (mine ? `Вы заняли ${mine.place}-е место · ${mine.score} очков` : 'Вы сыграете в следующем раунде') +
+      (note ? ` · ${note}` : ''),
+  );
   byId('resultsList').replaceChildren(
     ...rows.map((r) => {
       const row = el('div', r.id === myId ? 'result me' : 'result');

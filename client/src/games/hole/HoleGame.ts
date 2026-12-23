@@ -16,35 +16,17 @@ import { hideResults, setText, showOverlay } from '../car/hud.js';
 import { createCityView } from './cityView.js';
 import { bindHoleControls } from './holeControls.js';
 import { showHoleResults, updateHoleBoard } from './holeHud.js';
+import { buildHole, discGeometry, holeMaterial, rimGeometry } from './holeMesh.js';
+import { recordHoleScore } from '../../records.js';
 
 interface HoleSprite {
   group: THREE.Group;
   rim: THREE.Mesh;
+  setRadius(r: number): void;
   label: THREE.Sprite;
   motion: RemoteMotion;
   r: number;
   view: HoleView;
-}
-
-/** Black disc that also clears the depth below it, so things fall in visibly. */
-function holeMaterial() {
-  return new THREE.ShaderMaterial({
-    vertexShader: `
-      varying vec2 vPos;
-      void main() {
-        vPos = position.xy;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `
-      varying vec2 vPos;
-      void main() {
-        float d = length(vPos);
-        vec3 c = mix(vec3(0.0), vec3(0.09, 0.08, 0.12), smoothstep(0.55, 1.0, d));
-        gl_FragColor = vec4(c, 1.0);
-        gl_FragDepth = 0.99999;
-      }`,
-    depthFunc: THREE.AlwaysDepth,
-  });
 }
 
 const paint = (i: number) => (CAR_COLORS[i] ?? CAR_COLORS[0]).hex;
@@ -55,8 +37,8 @@ export class HoleGame {
   private renderer = getRenderer();
   private city: ReturnType<typeof createCityView>;
   private holes = new Map<string, HoleSprite>();
-  private discGeo = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2);
-  private rimGeo = new THREE.RingGeometry(1, 1.14, 48).rotateX(-Math.PI / 2);
+  private discGeo = discGeometry();
+  private rimGeo = rimGeometry();
   private discMat = holeMaterial();
   private controls = bindHoleControls();
   private serverClock = new ServerClock();
@@ -140,7 +122,9 @@ export class HoleGame {
       updateHoleBoard(msg.holes, this.myId, this.roomCode);
     } else if (msg.type === 'hole_result') {
       showOverlay('');
-      showHoleResults(msg.results, this.myId);
+      const mine = msg.results.find((r) => r.id === this.myId);
+      const record = mine && recordHoleScore(mine.score);
+      showHoleResults(msg.results, this.myId, record ? 'новый рекорд!' : '');
     }
   }
 
@@ -221,18 +205,12 @@ export class HoleGame {
   }
 
   private spawn(h: HoleView): HoleSprite {
-    const group = new THREE.Group();
-    const disc = new THREE.Mesh(this.discGeo, this.discMat);
-    disc.position.y = 0.03;
-    disc.renderOrder = 1;
-    const rim = new THREE.Mesh(this.rimGeo, new THREE.MeshBasicMaterial({ color: paint(h.color) }));
-    rim.position.y = 0.05;
-    rim.renderOrder = 2;
+    const { group, rim, setRadius } = buildHole(paint(h.color), this.discGeo, this.rimGeo, this.discMat);
     const label = makeLabel(h.nick);
-    group.add(disc, rim, label);
+    group.add(label);
     group.position.set(h.x, 0, h.z);
     this.scene.add(group);
-    const sprite: HoleSprite = { group, rim, label, motion: new RemoteMotion(), r: h.r, view: h };
+    const sprite: HoleSprite = { group, rim, setRadius, label, motion: new RemoteMotion(), r: h.r, view: h };
     this.holes.set(h.id, sprite);
     return sprite;
   }
@@ -279,8 +257,7 @@ export class HoleGame {
         h.group.position.set(at.x, 0, at.z);
       }
       h.group.visible = !h.view.dead && (mine ? this.placed : !h.motion.empty);
-      h.group.children[0].scale.setScalar(h.r);
-      h.rim.scale.setScalar(h.r);
+      h.setRadius(h.r);
       h.label.position.set(0, 1.5 + h.r * 0.3, -h.r - 0.8);
       h.label.scale.set(4 + h.r * 0.4, 1 + h.r * 0.1, 1);
     }

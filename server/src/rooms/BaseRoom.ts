@@ -17,6 +17,8 @@ export interface PlayerSocket {
   color: number;
   room: BaseRoom | null;
   inputs: InputQueue;
+  /** Date.now() of the last valid message: for closing forgotten connections */
+  lastSeen?: number;
 }
 
 export function safeSend(ws: WebSocket, msg: ServerMessage) {

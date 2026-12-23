@@ -70,6 +70,11 @@ export class CarRoom extends BaseRoom {
   private dnf = new Set<string>();
   private results: RaceResultRow[] = [];
   private lobbyStableMs = 0;
+  /**
+   * The room's own clock, ms: advances exactly one tick per tick, so lap times do
+   * not depend on how evenly the server's timers fire.
+   */
+  private clockMs = 0;
   readonly map: TrackId;
   private readonly track: Track;
 
@@ -134,7 +139,8 @@ export class CarRoom extends BaseRoom {
   }
 
   onTick(dt: number): void {
-    const now = Date.now();
+    this.clockMs += dt * 1000;
+    const now = this.clockMs;
     this.phaseTimer += dt;
 
     // Cars that cannot move accept their inputs at once, so none pile up before the start
@@ -319,7 +325,7 @@ export class CarRoom extends BaseRoom {
         best: +b.best.toFixed(1),
         lapTime:
           this.phase === 'racing' && !cp.waiting && !b.finished
-            ? +((Date.now() - b.lapStart) / 1000).toFixed(1)
+            ? +((this.clockMs - b.lapStart) / 1000).toFixed(1)
             : 0,
         car: cp.car,
         color: cp.color,

@@ -26,6 +26,8 @@ import type { GameId, ServerMessage } from '../../shared/src/messages.js';
 import { HoleGame } from './games/hole/HoleGame.js';
 import { resetHoleBoard } from './games/hole/holeHud.js';
 import { drawQr, loadLanUrls, shareOrigin } from './lan.js';
+import { loadRecords } from './records.js';
+import { formatTime } from './games/car/hud.js';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -80,6 +82,7 @@ const savedCar = load('turbo_car');
 const savedColor = Number(load('turbo_color') ?? 0);
 
 const choice: PreviewChoice = {
+  game: 'car',
   theme: isTheme(savedTheme) ? savedTheme : 'day',
   map: isTrackId(urlMap) ? urlMap : isTrackId(savedMap) ? savedMap : DEFAULT_TRACK,
   car: isCarId(savedCar) ? savedCar : DEFAULT_CAR,
@@ -99,7 +102,7 @@ let wantedMap = choice.map;
 
 let preview: ReturnType<typeof createPreview> | null = null;
 try {
-  preview = createPreview({ ...choice });
+  preview = createPreview({ ...choice, game: gameChoice });
   preview.start();
 } catch (err) {
   console.error(err);
@@ -208,10 +211,16 @@ function render() {
 
   const track = getTrack(choice.map);
   check(byId('mapList'), TRACKS.findIndex((t) => t.id === track.id));
+  const records = loadRecords();
+  const lap = records.laps[track.id];
   byId('mapAbout').textContent =
-    `${track.about} · ${lapsText(track.laps)} по ${(Math.round(track.length / 10) * 10).toLocaleString('ru-RU')} м`;
+    `${track.about} · ${lapsText(track.laps)} по ${(Math.round(track.length / 10) * 10).toLocaleString('ru-RU')} м` +
+    (lap ? ` · ваш рекорд круга ${formatTime(lap)}` : '');
+  const holeRecord = byId('holeRecord');
+  holeRecord.hidden = records.hole === 0;
+  holeRecord.textContent = `Ваш рекорд: ${records.hole} очков за раунд`;
 
-  preview?.set({ ...choice });
+  preview?.set({ ...choice, game: gameChoice });
 }
 
 for (const button of document.querySelectorAll<HTMLElement>('[data-game-choice]')) {
@@ -393,6 +402,9 @@ async function start(quick: boolean) {
   });
 }
 
+/** the server's last complaint: a connection it closes says why just before */
+let lastError = { text: '', at: 0 };
+
 function handleMessage(msg: ServerMessage) {
   if (msg.type === 'welcome') {
     setStatus('');
@@ -419,6 +431,7 @@ function handleMessage(msg: ServerMessage) {
     if (params.get('debug') === '1') (window as unknown as { turboGame?: CarGame }).turboGame = game;
   } else if (msg.type === 'error' || msg.type === 'room_full') {
     setStatus(msg.type === 'error' ? msg.message : 'Комната заполнена');
+    if (msg.type === 'error') lastError = { text: msg.message, at: performance.now() };
     // Join was refused: return to a usable menu
     if (!game) {
       disconnect();
@@ -430,7 +443,8 @@ function handleMessage(msg: ServerMessage) {
 }
 
 function handleConnectionLost() {
-  setStatus('Соединение потеряно');
+  const why = performance.now() - lastError.at < 3000 ? lastError.text : '';
+  setStatus(why || 'Соединение потеряно');
   stopGame();
 }
 
@@ -444,6 +458,8 @@ function stopGame() {
   currentRoom = { code: '', map: choice.map, game: gameChoice };
   resetHoleBoard();
   if (wasPlaying) showGameUI(false);
+  // a race or round may have set a new record
+  render();
   setJoinButtons(true);
 }
 
@@ -500,6 +516,23 @@ loadLanUrls().then((urls) => {
   byId('lanUrl').textContent = shareOrigin(urls).replace(/^https?:\/\//, '');
   byId('lanBox').hidden = false;
 });
+
+// ---- how many people are playing each game right now ----
+async function refreshOnline() {
+  if (menu.hidden || document.hidden) return;
+  try {
+    const res = await fetch('/api/stats', { signal: AbortSignal.timeout(4000) });
+    const stats = (await res.json()) as { games?: Record<GameId, { players: number }> };
+    for (const el of document.querySelectorAll<HTMLElement>('[data-online]')) {
+      const n = stats.games?.[el.dataset.online as GameId]?.players ?? 0;
+      el.textContent = n > 0 ? `играют: ${n}` : '';
+    }
+  } catch {
+    /* offline or an older server: just no numbers */
+  }
+}
+refreshOnline();
+setInterval(refreshOnline, 15_000);
 
 // ---- PWA: service worker + install prompt ----
 if ('serviceWorker' in navigator) {

@@ -35,6 +35,7 @@ import { createDebugPanel } from './debugPanel.js';
 import { sfx, startEngine, stopEngine, updateEngine } from './sound.js';
 import { attachEffects, createWeaponsView, type Effects } from './weaponsView.js';
 import { itemName } from '../../../../shared/src/games/car/items.js';
+import { recordLap } from '../../records.js';
 import {
   formatTime,
   graceText,
@@ -223,7 +224,10 @@ export class CarGame {
     } else if (msg.type === 'race_result') {
       showOverlay('');
       showBanner('');
-      showResults(msg.results, this.myId);
+      const mine = msg.results.find((r) => r.id === this.myId);
+      const best = mine?.best ?? 0;
+      const record = best > 0 && recordLap(this.track.id, best);
+      showResults(msg.results, this.myId, record ? `новый рекорд круга ${formatTime(best)}!` : '');
     }
   }
 

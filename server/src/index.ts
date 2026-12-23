@@ -40,6 +40,13 @@ const heartbeat = setInterval(() => {
 }, HEARTBEAT_MS);
 app.addHook('onClose', async () => clearInterval(heartbeat));
 
+// Connections that never joined a game, or went silent in one
+const idleSweep = setInterval(() => {
+  const closed = rooms.closeIdle();
+  if (closed > 0) app.log.info({ closed }, 'closed idle connections');
+}, 5_000);
+app.addHook('onClose', async () => clearInterval(idleSweep));
+
 // Health check for cron-job.org / Render keep-alive
 app.get('/health', async () => {
   const stats = rooms.getStats();

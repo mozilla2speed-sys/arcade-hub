@@ -36,8 +36,8 @@
           <button id="lanQrBtn" class="btn" type="button">QR-код</button>
         </div>
         <div id="gameList" class="chips two" role="radiogroup" aria-label="Игра">
-          <button type="button" class="chip" role="radio" data-game-choice="car">Гонки</button>
-          <button type="button" class="chip" role="radio" data-game-choice="hole">Чёрная дыра</button>
+          <button type="button" class="chip" role="radio" data-game-choice="car">Гонки<small data-online="car"></small></button>
+          <button type="button" class="chip" role="radio" data-game-choice="hole">Чёрная дыра<small data-online="hole"></small></button>
         </div>
         <input id="nick" class="field" maxlength="14" placeholder="Ваш ник" aria-label="Ваш ник" autocomplete="off">
 
@@ -53,6 +53,7 @@
           <h2>Чёрная дыра</h2>
           <p class="hint">Вы — дыра в земле. Глотайте всё, что меньше вас: людей, машины, дома. Растите и глотайте дыры поменьше, убегайте от больших. Раунд 2 минуты, побеждают очки.</p>
           <p class="hint">Управление: тяните пальцем или мышью в любом месте экрана, или WASD / стрелки.</p>
+          <p class="hint" id="holeRecord" hidden></p>
         </section>
 
         <section data-game="car">

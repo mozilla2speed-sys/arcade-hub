@@ -9,8 +9,12 @@ import type { Theme } from './theme.js';
 import { disposeTree, getRenderer, lowPower } from './render/renderer.js';
 import { buildCar, type CarModel } from './render/carModels.js';
 import { buildWorld, type World } from './render/world.js';
+import { createHolePreview } from './games/hole/holePreview.js';
+import type { GameId } from '../../shared/src/messages.js';
 
 export interface PreviewChoice {
+  /** the race shows the car on its track, «Чёрная дыра» a hole in a city */
+  game: GameId;
   map: TrackId;
   car: CarId;
   color: number;
@@ -39,9 +43,21 @@ export function createPreview(initial: PreviewChoice) {
     Object.assign(prev, { x: body.x, z: body.z, heading: body.heading });
   };
 
+  let hole: ReturnType<typeof createHolePreview> | null = null;
+  let holeTheme: Theme | null = null;
+
   const set = (next: PreviewChoice) => {
     const mapChanged = next.map !== choice.map;
     choice = next;
+    if (next.game === 'hole') {
+      // built on first use: a player who only races never pays for the city
+      if (!hole || holeTheme !== next.theme) {
+        hole?.dispose();
+        hole = createHolePreview(next.theme, next.color);
+        holeTheme = next.theme;
+      }
+      hole.setColor(next.color);
+    }
     const wk = `${next.map}/${next.theme}`;
     if (wk !== worldKey) {
       if (world) {
@@ -86,6 +102,13 @@ export function createPreview(initial: PreviewChoice) {
     const dt = Math.min((now - last) / 1000 || 0, 0.1);
     last = now;
     time += dt;
+    if (choice.game === 'hole' && hole) {
+      hole.update(dt, camera);
+      frame();
+      camera.updateProjectionMatrix();
+      renderer.render(hole.scene, camera);
+      return;
+    }
     acc += dt;
     const track = getTrack(choice.map);
     const spec = getCar(choice.car);

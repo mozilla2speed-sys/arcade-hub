@@ -84,12 +84,14 @@ export function graceText(left: number | undefined) {
   return left !== undefined && left <= FINISH_GRACE_SEC ? `Финиш закроется через ${left}\u00a0с` : '';
 }
 
-export function showResults(rows: RaceResultRow[], myId: string) {
+/** `note`: an extra line under the summary, such as a new personal record. */
+export function showResults(rows: RaceResultRow[], myId: string, note = '') {
   const mine = rows.find((r) => r.id === myId);
   setText('resultsTitle', 'ФИНИШ');
   setText(
     'resultsSummary',
-    !mine ? 'Вы стартуете в следующем заезде' : mine.finished ? `Вы заняли ${mine.place}-е место` : `Вы не успели финишировать · ${mine.place}-е место`,
+    (!mine ? 'Вы стартуете в следующем заезде' : mine.finished ? `Вы заняли ${mine.place}-е место` : `Вы не успели финишировать · ${mine.place}-е место`) +
+      (note ? ` · ${note}` : ''),
   );
   byId('resultsList').replaceChildren(
     ...rows.map((r) => {
